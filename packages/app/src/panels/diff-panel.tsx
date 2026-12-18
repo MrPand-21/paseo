@@ -4,7 +4,14 @@ import GitCommitHorizontal from "lucide-react-native/icons/git-commit-horizontal
 import { withUnistyles } from "react-native-unistyles";
 import { createLazyPanel } from "@/panels/lazy-panel";
 import { PanelLoading } from "@/panels/panel-loading";
-import { definePanel, type PanelDescriptor, type PanelPresentation } from "@/panels/panel-registry";
+import {
+  definePanel,
+  type PanelDescriptor,
+  type PanelDescriptorContext,
+  type PanelPresentation,
+} from "@/panels/panel-registry";
+import { useUncommittedFileCount } from "@/git/use-uncommitted-file-count";
+import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
 import { commitDiffTabLabel } from "@/panels/tab-labels";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 
@@ -37,6 +44,24 @@ const changesTreePresentation = {
   icon: ThemedFileDiff,
 } satisfies PanelPresentation;
 
+function useChangesTreePanelDescriptor(
+  _target: Extract<WorkspaceTabTarget, { kind: "changes_tree" }>,
+  { serverId, workspaceId }: PanelDescriptorContext,
+): PanelDescriptor {
+  const { t } = useTranslation();
+  const cwd = useWorkspaceDirectory(serverId, workspaceId) ?? "";
+  const count = useUncommittedFileCount({ serverId, cwd });
+  return {
+    label: changesTreePresentation.label(t),
+    subtitle: changesTreePresentation.subtitle(t),
+    tooltip: changesTreePresentation.tooltip(t),
+    titleState: "ready",
+    icon: changesTreePresentation.icon,
+    statusBucket: null,
+    count,
+  };
+}
+
 function useCommitDiffPanelDescriptor(
   target: Extract<WorkspaceTabTarget, { kind: "commit_diff" }>,
 ): PanelDescriptor {
@@ -59,6 +84,7 @@ export const workingDiffPanelRegistration = definePanel("working_diff", {
 export const changesTreePanelRegistration = definePanel("changes_tree", {
   component: ChangesPanel,
   presentation: changesTreePresentation,
+  useDescriptor: useChangesTreePanelDescriptor,
 });
 
 export const commitDiffPanelRegistration = definePanel("commit_diff", {

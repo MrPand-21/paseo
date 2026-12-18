@@ -724,6 +724,11 @@ function TabHandleContent({
           {presentation.label}
         </Text>
       ) : null}
+      {showLabel && presentation.count ? (
+        <Text style={styles.tabCount} selectable={false} testID="workspace-tab-count">
+          {presentation.count}
+        </Text>
+      ) : null}
       {/* The dot is a laid-out sibling of the label, not an overlay, so a truncated label ends
           before it instead of running underneath it. */}
       {presentation.modified ? (
@@ -1358,7 +1363,9 @@ function ResolvedWorkspaceDesktopTabsRow({
           tab.presentation.titleState === "loading"
             ? getFallbackTabLabel(tab.tab, fallbackTabLabels)
             : tab.presentation.label;
-        return { key: tab.tab.key, label, modified: tab.presentation.modified };
+        // The count is measured as part of the label so the tab reserves room for it.
+        const measuredLabel = tab.presentation.count ? `${label} ${tab.presentation.count}` : label;
+        return { key: tab.tab.key, label: measuredLabel, modified: tab.presentation.modified };
       }),
     [fallbackTabLabels, tabs],
   );
@@ -1904,6 +1911,13 @@ const styles = StyleSheet.create((theme) => ({
   },
   tabLabelActive: {
     color: theme.colors.foreground,
+  },
+  tabCount: {
+    flexShrink: 0,
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.fontWeight.normal,
+    userSelect: "none",
   },
   tabTrailingOverlay: {
     position: "absolute",

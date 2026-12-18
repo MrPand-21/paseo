@@ -26,6 +26,7 @@ export interface WorkspaceTabPresentation {
   titleState: "ready" | "loading";
   icon: React.ComponentType<PanelIconProps>;
   statusBucket: SidebarStateBucket | null;
+  count: number | null;
 }
 
 interface WorkspaceTabPresentationResolverProps {
@@ -95,8 +96,10 @@ function WorkspaceTabPresentationResolverInner({
       titleState: descriptor.titleState,
       icon: descriptor.icon,
       statusBucket: descriptor.statusBucket,
+      count: descriptor.count || null,
     }),
     [
+      descriptor.count,
       descriptor.icon,
       label,
       tooltip,

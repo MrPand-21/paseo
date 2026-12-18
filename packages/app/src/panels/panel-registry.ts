@@ -20,6 +20,8 @@ export interface PanelDescriptor {
   titleState: "ready" | "loading";
   icon: ComponentType<PanelIconProps>;
   statusBucket: SidebarStateBucket | null;
+  /** A quiet number beside the tab label. Omitted or zero shows nothing. */
+  count?: number | null;
 }
 
 export interface PanelDescriptorContext {

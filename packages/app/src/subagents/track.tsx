@@ -79,6 +79,7 @@ function useRowPresentation(row: SubagentRow, serverId: string): WorkspaceTabPre
     modified: false,
     showCloseButton: getPanelManifest(data.kind).showCloseButton,
     icon,
+    count: null,
   };
 }
 
