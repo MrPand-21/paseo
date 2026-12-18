@@ -14,6 +14,7 @@ import {
 } from "@codemirror/view";
 import type { HighlightStyle } from "@getpaseo/highlight/themes";
 import type { HighlightEngine } from "@/utils/highlight-cache";
+import { indentGuides } from "./indent-guides.web";
 
 export interface EditorVisualTheme {
   colorScheme: "light" | "dark";
@@ -64,7 +65,7 @@ export function editorTheme(theme: EditorVisualTheme, highlightEngine: Highlight
         ".cm-scroller": {
           overflow: "auto",
           fontFamily: theme.monoFont,
-          lineHeight: "1.45",
+          lineHeight: "1.55",
         },
         ".cm-panels": { backgroundColor: theme.background, color: theme.foreground },
         ".cm-panels-top": { borderBottom: "none" },
@@ -74,13 +75,17 @@ export function editorTheme(theme: EditorVisualTheme, highlightEngine: Highlight
           outline: `1px solid ${theme.cursor}`,
         },
         ".cm-content": { caretColor: theme.foreground, padding: "16px 0" },
+        ".cm-line": { padding: "0 20px 0 12px" },
         ".cm-cursor, .cm-dropCursor": { borderLeftColor: theme.cursor },
         ".cm-gutters": {
           backgroundColor: theme.background,
           color: theme.foregroundMuted,
-          borderRight: `1px solid ${theme.border}`,
+          border: "none",
         },
-        ".cm-activeLine": { backgroundColor: "transparent" },
+        ".cm-lineNumbers .cm-gutterElement": { padding: "0 12px 0 20px" },
+        ".cm-activeLine": {
+          backgroundColor: `color-mix(in srgb, ${theme.foreground} 5%, transparent)`,
+        },
         ".cm-activeLineGutter": { backgroundColor: "transparent", color: theme.foreground },
         "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": {
           backgroundColor: theme.selection,
@@ -92,6 +97,7 @@ export function editorTheme(theme: EditorVisualTheme, highlightEngine: Highlight
       },
       { dark: theme.colorScheme === "dark" },
     ),
+    indentGuides(theme.border),
     syntaxHighlighting(highlightStyle),
   ];
 }
