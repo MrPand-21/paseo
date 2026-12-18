@@ -32,10 +32,9 @@ import ChevronDown from "lucide-react-native/icons/chevron-down";
 import Eye from "lucide-react-native/icons/eye";
 import EyeOff from "lucide-react-native/icons/eye-off";
 import FilePlus from "lucide-react-native/icons/file-plus";
-import Folder from "lucide-react-native/icons/folder";
 import FolderPlus from "lucide-react-native/icons/folder-plus";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
-import { MaterialFileIcon } from "@/components/material-file-icon";
+import { FolderIcon, MaterialFileIcon } from "@/components/material-file-icon";
 import {
   TreeChevron,
   TreeIndentGuides,
@@ -112,7 +111,6 @@ const SORT_OPTIONS: { value: SortOption }[] = [
 ];
 
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
-const ThemedFolder = withUnistyles(Folder);
 const foregroundMutedColorMapping = (theme: Theme) => ({
   color: theme.colors.foregroundMuted,
 });
@@ -166,25 +164,30 @@ interface TreeRowItemProps extends EntryRowActions {
   testID?: string;
 }
 
-function EntryIcon({
-  entry,
+function EntryIcon({ kind, name }: Pick<ExplorerEntryRef, "kind" | "name">) {
+  if (kind === "file") {
+    return <MaterialFileIcon fileName={name} size={WORKSPACE_TREE_ICON_SIZE} />;
+  }
+  return <FolderIcon folderName={name} size={WORKSPACE_TREE_ICON_SIZE} />;
+}
+
+/** The chevron column. A file leaves it empty so its icon lines up with its sibling folders'. */
+function EntryDisclosure({
+  kind,
   loading,
   isExpanded,
-  isMatch,
 }: {
-  entry: ExplorerEntryRef;
+  kind: ExplorerEntryRef["kind"];
   loading: boolean;
   isExpanded: boolean;
-  isMatch: boolean;
 }) {
-  if (entry.kind === "file") {
-    return <MaterialFileIcon fileName={entry.name} size={WORKSPACE_TREE_ICON_SIZE} />;
-  }
-  // A match does not expand in place, so it carries no disclosure chevron.
-  if (isMatch) {
-    return <ThemedFolder size={WORKSPACE_TREE_ICON_SIZE} uniProps={foregroundMutedColorMapping} />;
-  }
-  return <DirectoryChevronIcon loading={loading} expanded={isExpanded} />;
+  return (
+    <View style={styles.entryIcon}>
+      {kind === "directory" ? (
+        <DirectoryChevronIcon loading={loading} expanded={isExpanded} />
+      ) : null}
+    </View>
+  );
 }
 
 function sortTriggerStyle({
@@ -261,12 +264,9 @@ function EntryNameInputRow({
     <View style={[workspaceTreeRowStyles.row, { paddingLeft: treeRowPaddingLeft(depth) }]}>
       <TreeIndentGuides depth={depth} />
       <View style={styles.entryInfo} testID="file-explorer-draft-row">
+        <EntryDisclosure kind={kind} loading={false} isExpanded={false} />
         <View style={styles.entryIcon}>
-          {kind === "directory" ? (
-            <TreeChevron expanded={false} />
-          ) : (
-            <MaterialFileIcon fileName={name || "untitled"} size={WORKSPACE_TREE_ICON_SIZE} />
-          )}
+          <EntryIcon kind={kind} name={name || "untitled"} />
         </View>
         <TextInput
           autoFocus
@@ -425,8 +425,12 @@ function TreeRowItem({
       >
         <TreeIndentGuides depth={depth} />
         <View ref={dragSourceRef} style={styles.entryInfo}>
+          {/* A match does not expand in place, so it carries no disclosure column. */}
+          {isMatch ? null : (
+            <EntryDisclosure kind={entry.kind} loading={loading} isExpanded={isExpanded} />
+          )}
           <View style={styles.entryIcon}>
-            <EntryIcon entry={entry} loading={loading} isExpanded={isExpanded} isMatch={isMatch} />
+            <EntryIcon kind={entry.kind} name={entry.name} />
           </View>
           <Text
             style={[
