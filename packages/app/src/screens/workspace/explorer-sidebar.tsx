@@ -18,6 +18,7 @@ import type { WorkspaceTab } from "@/workspace-tabs/model";
 import { controlSizingForLayout, ICON_BUTTON_SIZES } from "@/components/ui/control-geometry";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useTrailingRegionLayout } from "@/shell-layout/provider";
+import { EXPLORER_DOCK } from "@/shell-layout/sides";
 import { SPACING } from "@/styles/theme";
 import { WindowChromeRegion, WindowChromeSafeArea } from "@/utils/desktop-window";
 import { useWorkspaceScreenModel } from "@/workspace/context";
@@ -116,7 +117,7 @@ export function ExplorerSidebarDock({
 
   return (
     <RetainedPanel active>
-      <WindowChromeRegion corners="top-right">
+      <WindowChromeRegion corners={EXPLORER_DOCK.corner}>
         <View style={styles.dock} testID="workspace-explorer-sidebar">
           <TitlebarDragSurface style={styles.tabRailDragSurface}>
             <WindowChromeSafeArea placement="inline" style={styles.tabRail}>

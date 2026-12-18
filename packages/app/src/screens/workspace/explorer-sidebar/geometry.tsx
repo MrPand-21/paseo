@@ -9,7 +9,10 @@ import {
   SIDEBAR_RESIZE_FAIL_OFFSET,
 } from "@/components/sidebar-resize-handle-layout";
 import { resolveExplorerSidebarWidth } from "@/components/explorer-sidebar-layout";
+import { EXPLORER_DOCK } from "@/shell-layout/sides";
 import type { ExplorerGeometryInput, ExplorerGeometry } from "./geometry-types";
+
+const RESIZE_DRAG_SIGN = EXPLORER_DOCK.dragSign;
 
 interface ResizeSession {
   baseWidth: number;
@@ -81,13 +84,13 @@ export function useExplorerGeometry({
         .activeOffsetX([-SIDEBAR_RESIZE_ACTIVATION_OFFSET, SIDEBAR_RESIZE_ACTIVATION_OFFSET])
         .failOffsetY([-SIDEBAR_RESIZE_FAIL_OFFSET, SIDEBAR_RESIZE_FAIL_OFFSET])
         .onStart((event) => {
-          startWidth.value = width + event.translationX;
+          startWidth.value = width - event.translationX * RESIZE_DRAG_SIGN;
           dragWidth.value = width;
           scheduleOnRN(startResize, { baseWidth: width, baseContainerWidth: containerWidth });
         })
         .onUpdate((event) => {
           dragWidth.value = resolveExplorerSidebarWidth({
-            requestedWidth: startWidth.value - event.translationX,
+            requestedWidth: startWidth.value + event.translationX * RESIZE_DRAG_SIGN,
             containerWidth,
             minWidth,
           });
@@ -123,7 +126,7 @@ export function useExplorerGeometry({
     },
     resizeHandle: (
       <SidebarResizeHandle
-        edge="left"
+        edge={EXPLORER_DOCK.innerEdge}
         gesture={resizeGesture}
         pressed={resizePressed}
         testID="native-explorer-sidebar-resize-handle"

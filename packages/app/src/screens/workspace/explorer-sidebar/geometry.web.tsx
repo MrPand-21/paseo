@@ -5,7 +5,15 @@ import {
   resolveExplorerSidebarDockSizes,
   resolveExplorerSidebarWidth,
 } from "@/components/explorer-sidebar-layout";
+import { EXPLORER_DOCK } from "@/shell-layout/sides";
 import type { ExplorerGeometryInput, ExplorerGeometry } from "./geometry-types";
+
+// The split handle sits between a first and a second pane; Explorer is whichever one its dock side
+// makes it. A handle on Explorer's right edge centers its hit area so part of it stays inside the
+// clipped dock.
+const EXPLORER_IS_FIRST = EXPLORER_DOCK.side === "left";
+const EXPLORER_SIZE_INDEX = EXPLORER_IS_FIRST ? 0 : 1;
+const HIT_AREA_ALIGNMENT = EXPLORER_IS_FIRST ? "center" : "end";
 
 export function useExplorerGeometry({
   width,
@@ -18,12 +26,13 @@ export function useExplorerGeometry({
     previewWidth !== null
       ? resolveExplorerSidebarWidth({ requestedWidth: previewWidth, containerWidth, minWidth })
       : width;
-  const sizes = resolveExplorerSidebarDockSizes({ requestedWidth, containerWidth, minWidth });
+  const dockSizes = resolveExplorerSidebarDockSizes({ requestedWidth, containerWidth, minWidth });
+  const sizes = EXPLORER_IS_FIRST ? [dockSizes[1], dockSizes[0]] : dockSizes;
   const preview = useCallback(
     (_id: string, next: number[]) => {
       setPreviewWidth(
         resolveExplorerSidebarWidth({
-          requestedWidth: next[1] * containerWidth,
+          requestedWidth: next[EXPLORER_SIZE_INDEX] * containerWidth,
           containerWidth,
           minWidth,
         }),
@@ -36,7 +45,7 @@ export function useExplorerGeometry({
       setPreviewWidth(null);
       onResize(
         resolveExplorerSidebarWidth({
-          requestedWidth: next[1] * containerWidth,
+          requestedWidth: next[EXPLORER_SIZE_INDEX] * containerWidth,
           containerWidth,
           minWidth,
         }),
@@ -49,11 +58,11 @@ export function useExplorerGeometry({
     dragging: false,
     panelStyle: undefined,
     resizeHandle: (
-      <View style={styles.resize}>
+      <View style={EXPLORER_IS_FIRST ? styles.resizeOnRight : styles.resizeOnLeft}>
         <ResizeHandle
           testID="workspace-explorer-sidebar-resize-handle"
           direction="horizontal"
-          hitAreaAlignment="end"
+          hitAreaAlignment={HIT_AREA_ALIGNMENT}
           groupId="explorer-sidebar"
           index={0}
           sizes={sizes}
@@ -67,5 +76,20 @@ export function useExplorerGeometry({
 }
 
 const styles = StyleSheet.create({
-  resize: { position: "absolute", left: 0, top: 0, bottom: 0, zIndex: 2, flexDirection: "row" },
+  resizeOnLeft: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    zIndex: 2,
+    flexDirection: "row",
+  },
+  resizeOnRight: {
+    position: "absolute",
+    right: 0,
+    top: 0,
+    bottom: 0,
+    zIndex: 2,
+    flexDirection: "row",
+  },
 });

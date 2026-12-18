@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import PanelLeft from "lucide-react-native/icons/panel-left";
+import PanelRight from "lucide-react-native/icons/panel-right";
 import { WINDOW_NO_DRAG_DATASET } from "@/components/desktop/titlebar-drag-region";
 import { HeaderToggleButton, headerIconSlotStyle } from "./header-toggle-button";
 import { selectIsAgentListOpen, usePanelStore } from "@/stores/panel-store";
@@ -10,13 +11,15 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { getShortcutOs } from "@/utils/shortcut-platform";
 import { useHasWindowChromeObstruction, useOwnsWindowChromeCorner } from "@/utils/desktop-window";
 import { useEffectiveOverlay, useLeadingPresentation } from "@/shell-layout/provider";
+import { SIDEBAR_DOCK } from "@/shell-layout/sides";
 import {
   extraMutedIconColorMapping,
   iconButtonChromeGlyphSize,
   mutedIconColorMapping,
 } from "@/components/ui/icon-button-chrome";
 
-const ThemedPanelLeft = withUnistyles(PanelLeft);
+const SIDEBAR_ON_RIGHT = SIDEBAR_DOCK.side === "right";
+const ThemedSidebarPanel = withUnistyles(SIDEBAR_ON_RIGHT ? PanelRight : PanelLeft);
 
 interface SidebarMenuToggleProps {
   style?: StyleProp<ViewStyle>;
@@ -91,7 +94,7 @@ function SidebarMenuToggleButton({
       {isMobile ? (
         <MobileMenuIcon extraMuted={extraMutedIdleIcon} />
       ) : (
-        <ThemedPanelLeft
+        <ThemedSidebarPanel
           size={iconButtonChromeGlyphSize("large")}
           uniProps={extraMutedIdleIcon ? extraMutedIconColorMapping : mutedIconColorMapping}
         />
@@ -115,7 +118,8 @@ export function SidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = 
     [resolvedStyle],
   );
 
-  if (!isMobile && !ownsTopLeft) {
+  // A right-docked sidebar is toggled from the header's end: `TrailingSidebarMenuToggle`.
+  if (!isMobile && (SIDEBAR_ON_RIGHT || !ownsTopLeft)) {
     return null;
   }
 
@@ -138,6 +142,35 @@ export function SidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = 
   return <SidebarMenuToggleButton {...props} isMobile={isMobile} resolvedStyle={resolvedStyle} />;
 }
 
+/** Header end slot for a right-docked sidebar, shown while the sidebar's own top bar is away. */
+export function TrailingSidebarMenuToggle() {
+  const isMobile = useIsCompactFormFactor();
+  const ownsTopRight = useOwnsWindowChromeCorner("top-right");
+  const sidebarPresentation = useLeadingPresentation();
+  const isOverlayOpen = useEffectiveOverlay() === "leading";
+
+  if (isMobile || !SIDEBAR_ON_RIGHT || !ownsTopRight || sidebarPresentation === "hidden") {
+    return null;
+  }
+
+  // An open overlay sidebar shows the toggle in its own top bar. Hold the slot so actions stay put.
+  if (sidebarPresentation === "overlay" && isOverlayOpen) {
+    return (
+      <View pointerEvents="none" style={[headerIconSlotStyle.slot, styles.trailingToggleWide]}>
+        <View style={styles.desktopMenuIconSpace} />
+      </View>
+    );
+  }
+
+  return (
+    <SidebarMenuToggleButton
+      isMobile={false}
+      tooltipSide="left"
+      resolvedStyle={styles.trailingToggleWide}
+    />
+  );
+}
+
 export function WindowSidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = {}) {
   const resolvedStyle = useMemo(() => [styles.leadingToggleWide, style], [style]);
   return (
@@ -157,6 +190,9 @@ const styles = StyleSheet.create((theme) => ({
   },
   leadingToggleWide: {
     marginLeft: -theme.spacing[2],
+  },
+  trailingToggleWide: {
+    marginRight: -theme.spacing[2],
   },
   mobileMenuIcon: {
     width: MOBILE_MENU_LINE_WIDTH,

@@ -42,10 +42,14 @@ import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
 import invariant from "tiny-invariant";
-import { SidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
+import {
+  SidebarMenuToggle,
+  TrailingSidebarMenuToggle,
+} from "@/components/headers/sidebar-menu-toggle";
 import { ScreenHeader } from "@/components/headers/screen-header";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { resolveWorkspaceLayoutMode } from "@/shell-layout/layout-mode";
+import { EXPLORER_DOCK, SHELL_ROW_DIRECTION, SIDEBAR_DOCK } from "@/shell-layout/sides";
 import {
   useCenterChromeLayout,
   useLeadingRegionLayout,
@@ -1163,6 +1167,17 @@ function useLastMainPane(input: {
   return lastMainPaneRef;
 }
 
+/** Puts the Explorer toggle at the header end nearest its dock. */
+function placeExplorerHeaderAction(input: {
+  action: ReactNode;
+  workspaceDirectory: string | null | undefined;
+  actionsInBar: boolean;
+}): { start: ReactNode; end: ReactNode } {
+  if (!input.workspaceDirectory || input.actionsInBar) return { start: null, end: null };
+  if (EXPLORER_DOCK.side === "left") return { start: input.action, end: null };
+  return { start: null, end: input.action };
+}
+
 function resolveCenterColumnChromeState(input: {
   isMobile: boolean;
   rendersDesktopSplitContent: boolean;
@@ -1172,7 +1187,7 @@ function resolveCenterColumnChromeState(input: {
 }) {
   const corners =
     !input.isMobile && input.isExplorerSidebarShowing && !input.desktopFocusModeEnabled
-      ? ("top-left" as const)
+      ? SIDEBAR_DOCK.corner
       : ("both" as const);
   const floating =
     input.isMobile && !input.rendersDesktopSplitContent && input.compactHeaderFloating;
@@ -2725,6 +2740,11 @@ function WorkspaceScreenContent({
     expanded: isExplorerSidebarShowing,
     onToggle: handleToggleExplorerSidebar,
   });
+  const explorerHeaderAction = placeExplorerHeaderAction({
+    action: explorerControls.headerAction,
+    workspaceDirectory,
+    actionsInBar: workspaceActionsInBar,
+  });
   const headerRight = useMemo(
     () => (
       <View
@@ -2758,9 +2778,10 @@ function WorkspaceScreenContent({
               workspaceId={normalizedWorkspaceId}
               cwd={workspaceDirectory}
             />
-            {workspaceActionsInBar ? null : explorerControls.headerAction}
+            {explorerHeaderAction.end}
           </>
         ) : null}
+        <TrailingSidebarMenuToggle />
       </View>
     ),
     [
@@ -2773,7 +2794,7 @@ function WorkspaceScreenContent({
       scriptActions,
       handleViewScriptTerminal,
       handleOpenUrlInBrowserTab,
-      explorerControls.headerAction,
+      explorerHeaderAction.end,
       workspaceActionsInBar,
       isMobile,
     ],
@@ -2813,6 +2834,7 @@ function WorkspaceScreenContent({
           left={
             <>
               <SidebarMenuToggle />
+              {explorerHeaderAction.start}
               <WorkspaceHeaderTitleBar
                 isLoading={isWorkspaceHeaderLoading}
                 title={workspaceHeaderTitle}
@@ -2836,6 +2858,7 @@ function WorkspaceScreenContent({
     [
       canOpenImportSheet,
       currentBranchName,
+      explorerHeaderAction.start,
       handleCopyBranchName,
       handleCopyWorkspacePath,
       handleOpenSetupTab,
@@ -3415,7 +3438,7 @@ const styles = StyleSheet.create((theme) => ({
     zIndex: 0,
     flex: 1,
     minHeight: 0,
-    flexDirection: "row",
+    flexDirection: SHELL_ROW_DIRECTION,
     alignItems: "stretch",
   },
   centerColumn: {

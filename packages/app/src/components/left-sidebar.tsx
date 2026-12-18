@@ -29,6 +29,7 @@ import { WindowSidebarMenuToggle } from "@/components/headers/sidebar-menu-toggl
 import { resolveDesktopSidebarWidth } from "@/components/desktop-sidebar-layout";
 import { useLeadingRegionLayout, useSetLeadingResizeActive } from "@/shell-layout/provider";
 import { ResizableDockFrame } from "@/shell-layout/resizable-dock-frame";
+import { SIDEBAR_DOCK } from "@/shell-layout/sides";
 import { useViewportSnapshot } from "@/shell-layout/viewport-context";
 import {
   SIDEBAR_RESIZE_ACTIVATION_OFFSET,
@@ -99,7 +100,11 @@ import {
 } from "@/sidebar-nav";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { selectPresentedMobilePanel, usePanelStore } from "@/stores/panel-store";
-import { useHasWindowChromeObstruction, WindowChromeSafeArea } from "@/utils/desktop-window";
+import {
+  useHasWindowChromeObstruction,
+  WindowChromeRegion,
+  WindowChromeSafeArea,
+} from "@/utils/desktop-window";
 import { useCloseAgentListGesture } from "@/mobile-panels/gestures";
 import { MobilePanelOverlay } from "@/mobile-panels/presentation";
 import {
@@ -119,6 +124,8 @@ import { PhoneSidebarChrome, type PhoneMoreActions } from "./sidebar/phone";
 const FOOTER_ROW_PADDING = SPACING[2];
 /** The workspace list pads its rows by this much; the top bar shares its trailing rail. */
 const LIST_INSET = SPACING[2];
+const SIDEBAR_ON_RIGHT = SIDEBAR_DOCK.side === "right";
+const RESIZE_DRAG_SIGN = SIDEBAR_DOCK.dragSign;
 
 const DEV_BUILD_LABEL = process.env.EXPO_PUBLIC_PASEO_DEV_BUILD_LABEL?.trim() || null;
 
@@ -322,12 +329,12 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
         .activeOffsetX([-SIDEBAR_RESIZE_ACTIVATION_OFFSET, SIDEBAR_RESIZE_ACTIVATION_OFFSET])
         .failOffsetY([-SIDEBAR_RESIZE_FAIL_OFFSET, SIDEBAR_RESIZE_FAIL_OFFSET])
         .onStart((event) => {
-          startWidth.value = leading.width - event.translationX;
+          startWidth.value = leading.width - event.translationX * RESIZE_DRAG_SIGN;
           dragWidth.value = leading.width;
           scheduleOnRN(startResize, leading.width);
         })
         .onUpdate((event) => {
-          const newWidth = startWidth.value + event.translationX;
+          const newWidth = startWidth.value + event.translationX * RESIZE_DRAG_SIGN;
           dragWidth.value = resolveDesktopSidebarWidth({
             requestedWidth: newWidth,
             viewportWidth,
@@ -494,7 +501,7 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
 
               {leading.resizable ? (
                 <SidebarResizeHandle
-                  edge="right"
+                  edge={SIDEBAR_DOCK.innerEdge}
                   gesture={resizeGesture}
                   pressed={resizePressed}
                   testID="left-sidebar-resize-handle"
@@ -626,12 +633,13 @@ function DesktopSidebarTopChrome({
     setCommandCenterOpen(true);
   }, [setCommandCenterOpen]);
   const handleNewWorkspace = useOpenNewWorkspace(closeSidebar);
-  const showSidebarToggle = !hasTopLeftWindowControls && (isDocked || active);
+  const sidebarOwnsToggle = SIDEBAR_ON_RIGHT || !hasTopLeftWindowControls;
+  const showSidebarToggle = sidebarOwnsToggle && (isDocked || active);
 
   return (
     <View style={styles.sidebarDragArea}>
       <TitlebarDragSurface style={styles.desktopChromeRow}>
-        {showSidebarToggle ? (
+        {showSidebarToggle && !SIDEBAR_ON_RIGHT ? (
           <WindowSidebarMenuToggle style={styles.topBarLeadingToggle} tooltipSide="bottom" />
         ) : null}
         <View style={styles.chromeSpacer} />
@@ -651,7 +659,15 @@ function DesktopSidebarTopChrome({
             icon={builtinSidebarNavIcon("new-workspace")}
             shortcutKeys={newWorkspaceKeys}
           />
+          {showSidebarToggle && SIDEBAR_ON_RIGHT ? (
+            <WindowSidebarMenuToggle style={styles.topBarTrailingToggle} tooltipSide="bottom" />
+          ) : null}
         </View>
+        {SIDEBAR_ON_RIGHT ? (
+          <WindowChromeRegion corners="top-right">
+            <WindowChromeSafeArea placement="inline" />
+          </WindowChromeRegion>
+        ) : null}
       </TitlebarDragSurface>
     </View>
   );
@@ -991,11 +1007,13 @@ const styles = StyleSheet.create((theme) => ({
     flexShrink: 1,
     maxHeight: "50%",
   },
-  sidebarSurface: (hasRightBorder: boolean) => ({
+  sidebarSurface: (hasInnerBorder: boolean) => ({
     flex: 1,
     minHeight: 0,
-    borderRightWidth: hasRightBorder ? 1 : 0,
+    borderRightWidth: hasInnerBorder && !SIDEBAR_ON_RIGHT ? 1 : 0,
     borderRightColor: theme.colors.border,
+    borderLeftWidth: hasInnerBorder && SIDEBAR_ON_RIGHT ? 1 : 0,
+    borderLeftColor: theme.colors.border,
     backgroundColor: theme.colors.surfaceSidebar,
   }),
   sidebarDragArea: {
@@ -1018,6 +1036,9 @@ const styles = StyleSheet.create((theme) => ({
   },
   topBarLeadingToggle: {
     marginLeft: iconButtonChromeHang("large"),
+  },
+  topBarTrailingToggle: {
+    marginLeft: 0,
   },
   chromeSpacer: {
     flex: 1,

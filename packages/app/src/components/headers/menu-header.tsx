@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { ScreenHeader } from "./screen-header";
 import { ScreenTitle } from "./screen-title";
 import { CompactHeader } from "./compact-header";
-import { SidebarMenuToggle } from "./sidebar-menu-toggle";
+import { SidebarMenuToggle, TrailingSidebarMenuToggle } from "./sidebar-menu-toggle";
 import { useIsCompactFormFactor } from "@/constants/layout";
 
 interface MenuHeaderProps {
@@ -26,7 +26,12 @@ export function MenuHeader({ title, rightContent, borderless, testID }: MenuHead
           {title && <ScreenTitle>{title}</ScreenTitle>}
         </>
       }
-      right={rightContent}
+      right={
+        <>
+          {rightContent}
+          <TrailingSidebarMenuToggle />
+        </>
+      }
       leftStyle={styles.left}
       borderless={borderless}
       testID={testID}

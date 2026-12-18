@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import PanelLeft from "lucide-react-native/icons/panel-left";
 import PanelRight from "lucide-react-native/icons/panel-right";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -12,10 +13,13 @@ import {
   mutedIconColorMapping,
 } from "@/components/ui/icon-button-chrome";
 import { WORKSPACE_SECONDARY_HEADER_HEIGHT } from "@/constants/layout";
+import { EXPLORER_DOCK } from "@/shell-layout/sides";
 import { useHasWindowChromeObstruction } from "@/utils/desktop-window";
 import type { ShortcutKey } from "@/utils/format-shortcut";
 
+const EXPLORER_ON_LEFT = EXPLORER_DOCK.side === "left";
 const ThemedPanelRight = withUnistyles(PanelRight);
+const ThemedDockedExplorerPanel = withUnistyles(EXPLORER_ON_LEFT ? PanelLeft : PanelRight);
 
 const EXPLORER_TOGGLE_KEYS: ShortcutKey[] = ["mod", "E"];
 
@@ -42,17 +46,24 @@ function WorkspaceExplorerToggle({
       onPress={onPress}
       tooltipLabel={tooltipLabel}
       tooltipKeys={EXPLORER_TOGGLE_KEYS}
-      tooltipSide="left"
+      tooltipSide={mobile ? "left" : EXPLORER_DOCK.innerEdge}
       style={style}
       accessible
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={accessibilityState}
     >
-      <ThemedPanelRight
-        size={iconButtonChromeGlyphSize("large")}
-        uniProps={mobile ? mutedIconColorMapping : extraMutedIconColorMapping}
-      />
+      {mobile ? (
+        <ThemedPanelRight
+          size={iconButtonChromeGlyphSize("large")}
+          uniProps={mutedIconColorMapping}
+        />
+      ) : (
+        <ThemedDockedExplorerPanel
+          size={iconButtonChromeGlyphSize("large")}
+          uniProps={extraMutedIconColorMapping}
+        />
+      )}
     </HeaderToggleButton>
   );
 }
@@ -84,7 +95,9 @@ export function useWorkspaceExplorerControls({
       accessibilityState: { expanded },
     };
 
-    if (inDesktopTitlebar) {
+    // The fixed titlebar slot is the window's top-right corner. A left-docked Explorer keeps its
+    // toggle in the header instead, clear of the macOS traffic lights.
+    if (inDesktopTitlebar && !EXPLORER_ON_LEFT) {
       // Keep the button in the header Tab order. The active rail carves its slot out of the drag region.
       const headerSlot = expanded ? null : (
         <View
@@ -138,7 +151,8 @@ export function useWorkspaceExplorerControls({
 const styles = StyleSheet.create((theme) => ({
   // Applied only on wide headers (`!compact`), so compact never pulls into the right inset.
   headerAction: {
-    marginRight: -theme.spacing[2],
+    marginRight: EXPLORER_ON_LEFT ? 0 : -theme.spacing[2],
+    marginLeft: EXPLORER_ON_LEFT ? -theme.spacing[2] : 0,
   },
   dockAction: {
     // The dock divider is absolutely positioned. Match the other headers' content center.

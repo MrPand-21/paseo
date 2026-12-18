@@ -22,6 +22,7 @@ import {
   type DesktopDivisionLayout,
   type WindowLayout,
 } from "@/window-layout/model";
+import { oppositeSide, resolveDockSides, type ShellSide } from "./sides";
 import type {
   ActiveShellOverlay,
   CenterChromeGeometry,
@@ -67,9 +68,12 @@ function clampLeadingWidth(requestedWidth: number, usableWidth: number): number 
   return Math.max(MIN_SIDEBAR_WIDTH, Math.min(maximumVisibleWidth, requestedWidth));
 }
 
-function removeTopRightCorner(corners: ShellChromeCorners): ShellChromeCorners {
-  if (corners === "both") return "top-left";
-  if (corners === "top-right") return "none";
+function removeCorner(
+  corners: ShellChromeCorners,
+  corner: "top-left" | "top-right",
+): ShellChromeCorners {
+  if (corners === "both") return corner === "top-left" ? "top-right" : "top-left";
+  if (corners === corner) return "none";
   return corners;
 }
 
@@ -223,25 +227,36 @@ function resolveChromeCorners(input: {
   leadingDocked: boolean;
   trailingDocked: boolean;
   hasTopLeftWindowControls: boolean;
+  sidebarSide: ShellSide;
 }): ShellChromeCornersLayout {
-  const leadingOwnsTopLeft = input.leadingDocked && input.hasTopLeftWindowControls;
-  const leading: ShellChromeCorners = leadingOwnsTopLeft ? "top-left" : "none";
+  const leadingCorner = resolveDockSides(input.sidebarSide).corner;
+  const trailingCorner = resolveDockSides(oppositeSide(input.sidebarSide)).corner;
+  // Right-edge window controls reach the solver as viewport occlusions, not intent, so a
+  // right-docked sidebar always declares its corner.
+  const leadingOwnsCorner =
+    input.leadingDocked && (input.sidebarSide === "right" || input.hasTopLeftWindowControls);
+  const leading: ShellChromeCorners = leadingOwnsCorner ? leadingCorner : "none";
   let contentShellCorners: ShellChromeCorners = "both";
-  if (input.canDockSidebars && leadingOwnsTopLeft) {
-    contentShellCorners = "top-right";
+  if (input.canDockSidebars && leadingOwnsCorner) {
+    contentShellCorners = trailingCorner;
   }
   const trailing: ShellChromeCorners =
-    input.trailingDocked && includesCorner(contentShellCorners, "top-right") ? "top-right" : "none";
+    input.trailingDocked && includesCorner(contentShellCorners, trailingCorner)
+      ? trailingCorner
+      : "none";
   const center: ShellChromeCorners = input.trailingDocked
-    ? removeTopRightCorner(contentShellCorners)
+    ? removeCorner(contentShellCorners, trailingCorner)
     : contentShellCorners;
 
+  // The fixed window toggle sits beside the macOS traffic lights, so it only serves a
+  // left-docked sidebar.
+  const windowOwnsToggle = input.hasTopLeftWindowControls && input.sidebarSide === "left";
   let sidebarToggleOwner: ShellSidebarToggleOwner = "none";
   if (input.chromeEnabled) {
     if (!input.canDockSidebars) {
       sidebarToggleOwner = "content";
     } else if (!input.focusMode) {
-      sidebarToggleOwner = input.hasTopLeftWindowControls ? "window" : "content";
+      sidebarToggleOwner = windowOwnsToggle ? "window" : "content";
     }
   }
 
@@ -405,6 +420,7 @@ function resolveLeadingFooter(input: {
  */
 export function solveShellLayout(viewport: ViewportSnapshot, intent: ShellIntent): ShellLayout {
   const canDockSidebars = !isCompactViewportWidth(viewport.width);
+  const sidebarSide = intent.sidebarSide ?? "left";
   const windowLayout = toWindowLayout(viewport);
   const actionsPlacement = resolveWorkspaceActionPlacement(windowLayout);
   const { surfaceConsumesHorizontalInsets, usableWidth, surfaceTopInset, regionHeight } =
@@ -503,6 +519,7 @@ export function solveShellLayout(viewport: ViewportSnapshot, intent: ShellIntent
     leadingDocked,
     trailingDocked,
     hasTopLeftWindowControls: intent.hasTopLeftWindowControls,
+    sidebarSide,
   });
 
   // 5. Center chrome, trailing tab rail, and leading footer actions
@@ -516,9 +533,9 @@ export function solveShellLayout(viewport: ViewportSnapshot, intent: ShellIntent
     actionsPlacement,
     obstructions,
   });
-  const trailingTabRailObstruction = includesCorner(chromeCorners.trailing, "top-right")
-    ? obstructions.topRight
-    : 0;
+  let trailingTabRailObstruction = 0;
+  if (chromeCorners.trailing === "top-right") trailingTabRailObstruction = obstructions.topRight;
+  if (chromeCorners.trailing === "top-left") trailingTabRailObstruction = obstructions.topLeft;
   const trailingTabRailWidth = Math.max(0, trailingWidth - trailingTabRailObstruction);
   const leadingFooter = resolveLeadingFooter({
     leadingWidth,

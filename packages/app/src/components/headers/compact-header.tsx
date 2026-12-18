@@ -7,7 +7,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface";
 import { HeaderToggleButton } from "@/components/headers/header-toggle-button";
-import { SidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
+import {
+  SidebarMenuToggle,
+  TrailingSidebarMenuToggle,
+} from "@/components/headers/sidebar-menu-toggle";
 import {
   IconButtonChromeProvider,
   iconButtonChromeGlyphSize,
@@ -105,6 +108,7 @@ export function CompactHeader({
                 />
               </View>
               {actions ? <View style={styles.actionsIsland}>{actions}</View> : null}
+              {navigation === "menu" ? <TrailingSidebarMenuToggle /> : null}
             </View>
           </View>
         </WindowChromeSafeArea>

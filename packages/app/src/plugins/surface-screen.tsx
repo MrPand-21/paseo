@@ -12,7 +12,10 @@ import { HeaderToggleButton } from "@/components/headers/header-toggle-button";
 import { CompactHeader } from "@/components/headers/compact-header";
 import { ScreenHeader } from "@/components/headers/screen-header";
 import { ScreenTitle } from "@/components/headers/screen-title";
-import { SidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
+import {
+  SidebarMenuToggle,
+  TrailingSidebarMenuToggle,
+} from "@/components/headers/sidebar-menu-toggle";
 import { HostFilter } from "@/components/hosts/host-filter";
 import type { HostPickerHost } from "@/components/hosts/host-picker";
 import { BottomSafeAreaInset } from "@/components/ui/bottom-safe-area-inset";
@@ -271,6 +274,7 @@ export function PluginSurfaceScreenView({
         >
           <ThemedX size={18} uniProps={mutedColorMapping} />
         </HeaderToggleButton>
+        <TrailingSidebarMenuToggle />
       </>
     ),
     [hostFilter, onClose],

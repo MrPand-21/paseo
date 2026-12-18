@@ -13,6 +13,12 @@ import {
   useShellLayout,
 } from "@/shell-layout/provider";
 import { RegionSlot } from "@/shell-layout/region-slot";
+import {
+  EXPLORER_DOCK,
+  SHELL_ROW_DIRECTION,
+  SIDEBAR_DOCK,
+  SIDEBAR_SIDE,
+} from "@/shell-layout/sides";
 import type { ShellIntent } from "@/shell-layout/types";
 import { AddHostProvider, AddHostFlowHost } from "@/hosts/add-host";
 import { HostRefusalSheetHost } from "@/hosts/host-refusal-sheet";
@@ -386,7 +392,7 @@ export function useHostRuntimeBootstrapState(): HostRuntimeBootstrapState {
   return useContext(HostRuntimeBootstrapContext);
 }
 
-const rowStyle = { flex: 1, flexDirection: "row" } as const;
+const rowStyle = { flex: 1, flexDirection: SHELL_ROW_DIRECTION } as const;
 const flexStyle = { flex: 1 } as const;
 const MOBILE_WEB_GESTURE_TOUCH_ACTION = isWeb ? "auto" : "pan-y";
 
@@ -430,6 +436,7 @@ function AppShellLayoutProvider({
       activeOverlay: mobilePanelTargetToShellOverlay(mobilePanelTarget),
       floatingHeaderEligible: isWorkspaceRoute,
       hasTopLeftWindowControls,
+      sidebarSide: SIDEBAR_SIDE,
       leadingUsageItemShown,
       leadingMounted: hasMountedSidebar,
       consumesWideTopInset: isWeb,
@@ -503,7 +510,7 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
   const sidebarPresentation: LeftSidebarPresentation = layout.leading.placement;
   const sidebarCorners = layout.chromeCorners.leading;
   const contentCorners =
-    !isCompactLayout && sidebarCorners === "top-left" ? ("top-right" as const) : ("both" as const);
+    !isCompactLayout && sidebarCorners === SIDEBAR_DOCK.corner ? EXPLORER_DOCK.corner : "both";
   const sidebarToggleOwner = layout.chromeCorners.sidebarToggleOwner;
   const sidebarChrome = (
     <SidebarChrome

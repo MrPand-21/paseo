@@ -1,4 +1,5 @@
 import type { EdgeInsets } from "react-native-safe-area-context";
+import type { ShellSide } from "./sides";
 import type {
   DesktopDivisionLayout,
   TopBand,
@@ -58,6 +59,8 @@ export interface ShellIntent {
   readonly activeOverlay: ActiveShellOverlay;
   readonly floatingHeaderEligible: boolean;
   readonly hasTopLeftWindowControls: boolean;
+  /** Window edge the leading sidebar docks on; the trailing region docks opposite (default left). */
+  readonly sidebarSide?: ShellSide;
   /** True when the leading sidebar's Usage row is shown above the footer icon line. */
   readonly leadingUsageItemShown?: boolean;
   /** True when the leading region has been mounted for docked presentation (default true). */

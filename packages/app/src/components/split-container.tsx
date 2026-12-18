@@ -32,6 +32,7 @@ import {
   splitNodeContainsPane,
 } from "@/components/split-container-focus";
 import { shouldFocusPaneFromEventTarget } from "@/components/split-container-pane-focus";
+import { EXPLORER_DOCK } from "@/shell-layout/sides";
 import {
   WindowChromeRegion,
   WindowChromeSafeArea,
@@ -223,7 +224,7 @@ export function SplitContainer({
     : null;
   const mainColumnWindowChromeCorners =
     !compact && !focusModeEnabled && explorerPane && !explorerPane.hidden
-      ? removeWindowChromeCorner(inheritedWindowChromeCorners, "top-right")
+      ? removeWindowChromeCorner(inheritedWindowChromeCorners, EXPLORER_DOCK.corner)
       : inheritedWindowChromeCorners;
   const mainColumnStyle = styles.mainColumn;
   const renderRoot = useMemo(() => wrapRootPaneForStableMount(splitRoot.root), [splitRoot.root]);
