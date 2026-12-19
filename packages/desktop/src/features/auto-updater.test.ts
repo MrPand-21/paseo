@@ -78,6 +78,9 @@ vi.mock("electron-updater", () => ({
   autoUpdater: autoUpdaterMock,
 }));
 
+// The fork ships with updates off; these tests cover the updater it inherits from upstream.
+vi.mock("../fork.js", () => ({ FORK_APP_UPDATES_ENABLED: true }));
+
 import {
   checkForAppUpdate,
   createAppUpdateLifecycleLogger,

@@ -1,0 +1,15 @@
+# The fork's local macOS build: its own bundle id, signed ad hoc, never published.
+# productName stays Paseo because the helper apps, the bundled CLI and the signing script find
+# each other by that name. Install the result as "Paseo Fork.app" (FORK_APP_NAME in src/fork.ts).
+extends: ./electron-builder.yml
+appId: sh.paseo.desktop.fork
+directories:
+  output: release-fork
+publish: null
+mac:
+  identity: "-"
+  notarize: false
+  # Ad-hoc signatures carry no team id, which hardened-runtime library validation requires.
+  hardenedRuntime: false
+  extendInfo:
+    CFBundleDisplayName: Paseo Fork

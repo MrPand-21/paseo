@@ -5,6 +5,7 @@ import { app, autoUpdater as electronAutoUpdater, BrowserWindow } from "electron
 import { UUID } from "builder-util-runtime";
 import log from "electron-log/main";
 import { autoUpdater } from "electron-updater";
+import { FORK_APP_UPDATES_ENABLED } from "../fork.js";
 import { getDesktopSettingsStore } from "../settings/desktop-settings-electron.js";
 import {
   createAppUpdateService,
@@ -391,7 +392,7 @@ const appUpdatePacing = createAppUpdatePacing({
 
 const appUpdateService = createAppUpdateService({
   runtime: new ElectronAppUpdateRuntime(),
-  isPackaged: () => app.isPackaged,
+  isPackaged: () => app.isPackaged && FORK_APP_UPDATES_ENABLED,
   now: () => Date.now(),
   bucket: async (version) => rolloutBucket(await getStagingUserId(), version),
   pacing: appUpdatePacing,
@@ -426,7 +427,7 @@ const appUpdateService = createAppUpdateService({
  * update cooldown. Call once when the app is ready. Never rejects.
  */
 export function startAppUpdatePacing(): Promise<void> {
-  if (!app.isPackaged) return Promise.resolve();
+  if (!app.isPackaged || !FORK_APP_UPDATES_ENABLED) return Promise.resolve();
   return appUpdatePacing.start();
 }
 
