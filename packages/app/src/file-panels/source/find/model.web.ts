@@ -1,5 +1,12 @@
-import { EditorState, type Extension } from "@codemirror/state";
-import { EditorView, keymap, type Panel, type ViewUpdate } from "@codemirror/view";
+import { EditorState, StateEffect, StateField, type Extension } from "@codemirror/state";
+import {
+  Decoration,
+  EditorView,
+  keymap,
+  type DecorationSet,
+  type Panel,
+  type ViewUpdate,
+} from "@codemirror/view";
 import {
   closeSearchPanel,
   findNext,
@@ -13,11 +20,37 @@ import {
   SearchQuery,
   setSearchQuery,
 } from "@codemirror/search";
+import { parseFindQuery } from "@/pane-find/find-query";
 
 const MATCH_STATUS_LIMIT = 10_000;
+const LINE_FLASH_MS = 1200;
+
+const flashLine = StateEffect.define<number | null>();
+const lineFlash = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, transaction) {
+    let next = value.map(transaction.changes);
+    for (const effect of transaction.effects) {
+      if (!effect.is(flashLine)) continue;
+      next =
+        effect.value === null
+          ? Decoration.none
+          : Decoration.set(Decoration.line({ class: "paseo-line-flash" }).range(effect.value));
+    }
+    return next;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 /** Which corner of the editor the floating Find widget occupies. */
 export type FindPlacement = "top" | "bottom";
+
+/** A `:line[:column]` query in the Find input. The input text is kept so the field does not rewrite it. */
+interface LineTarget {
+  input: string;
+  line: number;
+  column?: number;
+}
 
 /** CodeMirror owns query, matching, selection, replacement, and panel lifetime. */
 export class FileFindModel {
@@ -26,6 +59,8 @@ export class FileFindModel {
   private matches: Array<{ from: number; to: number }> = [];
   private widget: HTMLElement | null = null;
   private widgetResize: ResizeObserver | null = null;
+  private lineTarget: LineTarget | null = null;
+  private flashTimer: ReturnType<typeof setTimeout> | null = null;
   private snapshot = {
     open: false,
     placement: "top" as FindPlacement,
@@ -35,6 +70,7 @@ export class FileFindModel {
     total: 0,
     limited: false,
     readOnly: true,
+    goToLine: null as { line: number; total: number } | null,
   };
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -48,7 +84,15 @@ export class FileFindModel {
     // The widget floats over the editor as a sibling overlay, so this panel is an
     // inert placeholder that only reports whether Find is open. Hide the placeholder
     // itself, never the shared panel container — Go to line's dialog lives there too.
-    EditorView.theme({ ".cm-panel.paseo-file-find": { display: "none" } }),
+    EditorView.theme({
+      ".cm-panel.paseo-file-find": { display: "none" },
+      ".paseo-line-flash": { animation: `paseo-line-flash ${LINE_FLASH_MS}ms ease-out` },
+      "@keyframes paseo-line-flash": {
+        from: { backgroundColor: "color-mix(in srgb, currentColor 22%, transparent)" },
+        to: { backgroundColor: "transparent" },
+      },
+    }),
+    lineFlash,
     // Reveal matches clear of the widget instead of underneath it.
     EditorView.scrollMargins.of((view) => {
       const clearance = this.clearance(view);
@@ -78,10 +122,14 @@ export class FileFindModel {
     }
   };
   readonly next = () => {
-    if (this.view) findNext(this.view);
+    if (!this.view) return;
+    if (this.lineTarget) {
+      this.goToLine(this.view, this.lineTarget);
+      this.close();
+    } else findNext(this.view);
   };
   readonly previous = () => {
-    if (this.view) findPrevious(this.view);
+    if (this.view && !this.lineTarget) findPrevious(this.view);
   };
   readonly replace = () => {
     if (this.view) replaceNext(this.view);
@@ -90,14 +138,44 @@ export class FileFindModel {
     if (this.view) replaceAll(this.view);
   };
   readonly setReplacement = (replacement: string) =>
-    this.setQuery(this.snapshot.query, replacement);
+    this.setQuery(this.lineTarget ? "" : this.snapshot.query, replacement);
   readonly setSearch = (query: string) => {
+    const parsed = parseFindQuery(query);
+    if (parsed.kind === "line") {
+      this.lineTarget = { input: query, line: parsed.line, column: parsed.column };
+      if (this.view) this.goToLine(this.view, this.lineTarget);
+      return;
+    }
+    this.lineTarget = null;
     this.setQuery(query, this.snapshot.replacement);
     if (this.view && this.matches.length > 0) {
       this.view.dispatch({ selection: { anchor: this.view.state.selection.main.from } });
       findNext(this.view);
     }
   };
+
+  /** Clamps to the document, places the cursor, centers the line and flashes it. */
+  private goToLine(view: EditorView, target: LineTarget) {
+    const doc = view.state.doc;
+    const line = doc.line(Math.min(Math.max(target.line, 1), doc.lines));
+    const column = Math.min(Math.max(target.column ?? 1, 1), line.length + 1);
+    const position = line.from + column - 1;
+    view.dispatch({
+      selection: { anchor: position },
+      effects: [
+        setSearchQuery.of(
+          new SearchQuery({ search: "", replace: this.snapshot.replacement, literal: true }),
+        ),
+        EditorView.scrollIntoView(position, { y: "center" }),
+        flashLine.of(line.from),
+      ],
+    });
+    if (this.flashTimer) clearTimeout(this.flashTimer);
+    this.flashTimer = setTimeout(() => {
+      this.flashTimer = null;
+      if (view.dom.isConnected) view.dispatch({ effects: flashLine.of(null) });
+    }, LINE_FLASH_MS);
+  }
 
   private setQuery(query: string, replacement: string) {
     this.view?.dispatch({
@@ -145,7 +223,8 @@ export class FileFindModel {
           this.update(view, update.docChanged || queryChanged);
       },
       destroy: () => {
-        this.snapshot = { ...this.snapshot, open: false, placement: "top" };
+        this.lineTarget = null;
+        this.snapshot = { ...this.snapshot, open: false, placement: "top", goToLine: null };
         this.publish();
       },
     };
@@ -236,9 +315,11 @@ export class FileFindModel {
       this.matches.findIndex(
         (match) => match.from === selection.from && match.to === selection.to,
       ) + 1;
+    const target = this.lineTarget;
     this.snapshot = {
       ...this.snapshot,
-      query: query.search,
+      query: target ? target.input : query.search,
+      goToLine: target ? { line: target.line, total: view.state.doc.lines } : null,
       replacement: query.replace,
       current,
       total: this.matches.length,

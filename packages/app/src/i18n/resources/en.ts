@@ -95,6 +95,8 @@ export const en = {
     noMatches: "No matches",
     position: "{{current}} of {{total}}",
     total: "{{total}} matches",
+    goToLine: "Go to line {{line}} of {{total}}",
+    lineOutOfRange: "Out of range (1–{{total}})",
   },
   common: {
     bottomSheetBackdrop: "Bottom sheet backdrop",

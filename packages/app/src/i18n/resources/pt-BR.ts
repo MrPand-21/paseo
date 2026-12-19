@@ -98,6 +98,8 @@ export const ptBR: TranslationResources = {
     noMatches: "Nenhuma correspondência",
     position: "{{current}} de {{total}}",
     total: "{{total}} correspondências",
+    goToLine: "Ir para a linha {{line}} de {{total}}",
+    lineOutOfRange: "Fora do intervalo (1–{{total}})",
   },
   common: {
     bottomSheetBackdrop: "Fundo do painel inferior",

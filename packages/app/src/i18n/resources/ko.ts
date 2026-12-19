@@ -97,6 +97,8 @@ export const ko: TranslationResources = {
     noMatches: "일치 항목 없음",
     position: "{{current}} / {{total}}",
     total: "일치 항목 {{total}}개",
+    goToLine: "{{line}}번째 줄로 이동 (총 {{total}}줄)",
+    lineOutOfRange: "범위를 벗어남 (1–{{total}})",
   },
   common: {
     bottomSheetBackdrop: "하단 시트 배경",
