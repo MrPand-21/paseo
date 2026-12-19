@@ -222,6 +222,13 @@ export const fr: TranslationResources = {
       settingOff: "Désactivé",
     },
   },
+  quote: {
+    addToChat: "Ajouter à la conversation",
+    reply: "Réponse",
+    remove: "Retirer la citation",
+    openSource: "Aller à {{source}}",
+    cut: "Citation tronquée aux {{characters}} premiers caractères",
+  },
   composer: {
     placeholders: {
       desktop: "Écrivez à l’agent, mentionnez des @fichiers ou utilisez les /commandes et /skills",
@@ -474,6 +481,7 @@ export const fr: TranslationResources = {
       commentsOne: "1 commentaire",
       commentsMany: "{{count}} commentaires",
       textAttachment: "Pièce jointe texte",
+      quote: "Citation",
       text: "Texte",
       file: "Fichier",
     },

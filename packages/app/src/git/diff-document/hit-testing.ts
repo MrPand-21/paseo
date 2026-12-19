@@ -147,6 +147,33 @@ export function selectedSourceText(model: DiffDocumentModel, selection: DiffSele
     .join("\n");
 }
 
+/**
+ * The selection as a quote of one file: the file the selection starts in, its text, and the lines
+ * it covers. Lines are the new file's; a selection of only removed lines gives the old file's.
+ */
+export function selectedSourceQuote(
+  model: DiffDocumentModel,
+  selection: DiffSelection,
+): { path: string; text: string; startLine?: number; endLine?: number } | null {
+  const ranges = selectedCellRanges(model, selection);
+  const path = ranges[0] ? model.rows[ranges[0].rowIndex]?.path : undefined;
+  if (!path) return null;
+  const inFile = ranges.filter(
+    ({ cell, rowIndex }) =>
+      model.rows[rowIndex]?.path === path && cell.type !== "header" && cell.type !== "empty",
+  );
+  if (inFile.length === 0) return null;
+  const current = inFile.filter(({ cell }) => cell.type !== "remove");
+  const lines = (current.length > 0 ? current : inFile)
+    .map(({ cell }) => cell.lineNumber)
+    .filter((line): line is number => line !== null);
+  return {
+    path,
+    text: inFile.map(({ cell, start, end }) => cell.content.slice(start, end)).join("\n"),
+    ...(lines.length > 0 ? { startLine: Math.min(...lines), endLine: Math.max(...lines) } : {}),
+  };
+}
+
 export function selectCellSource(
   model: DiffDocumentModel,
   position: DiffCharacterPosition,

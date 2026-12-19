@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FileFind, FileFindModel } from "../find/index.web";
+import { EditorQuoteMenu } from "@/quote-selection/editor-quote-menu";
 import { Annotation, Compartment, EditorState, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { useHighlightEngine } from "@/utils/highlight-cache";
@@ -166,16 +167,18 @@ export function FileEditorView({
   }, [onVimModeChange, vimEnabled]);
 
   return (
-    <div style={FRAME_STYLE}>
-      <div
-        ref={hostRef}
-        data-pmono=""
-        data-testid="file-source-editor"
-        aria-label={`Source editor for ${filename}`}
-        style={HOST_STYLE}
-      />
-      <FileFind model={find} editor={viewRef} />
-    </div>
+    <EditorQuoteMenu editor={viewRef} path={filename}>
+      <div style={FRAME_STYLE}>
+        <div
+          ref={hostRef}
+          data-pmono=""
+          data-testid="file-source-editor"
+          aria-label={`Source editor for ${filename}`}
+          style={HOST_STYLE}
+        />
+        <FileFind model={find} editor={viewRef} />
+      </div>
+    </EditorQuoteMenu>
   );
 }
 

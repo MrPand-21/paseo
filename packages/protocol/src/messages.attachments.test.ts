@@ -295,6 +295,13 @@ describe("shared messages attachments", () => {
           title: "Future context",
           text: "Future client hint",
         },
+        {
+          type: "text",
+          mimeType: "text/plain",
+          contextKind: "quote",
+          title: "src/app.ts:1-2",
+          text: "Quoted code",
+        },
       ],
     });
 
@@ -311,6 +318,13 @@ describe("shared messages attachments", () => {
         mimeType: "text/plain",
         title: "Future context",
         text: "Future client hint",
+      },
+      {
+        type: "text",
+        mimeType: "text/plain",
+        contextKind: "quote",
+        title: "src/app.ts:1-2",
+        text: "Quoted code",
       },
     ]);
   });

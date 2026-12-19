@@ -103,8 +103,23 @@ export interface WorkspaceFileComposerAttachment {
   selection: WorkspaceFileSelection;
 }
 
+/**
+ * Text the user selected in a reply, the editor or a diff and added to the chat. `text` is cut to
+ * QUOTE_MAX_CHARS, with the characters dropped counted in `omittedChars`.
+ */
+export interface Quote {
+  source: "reply" | "code";
+  text: string;
+  path?: string;
+  startLine?: number;
+  endLine?: number;
+  language?: string;
+  omittedChars?: number;
+}
+
 export type UserComposerAttachment =
   | { kind: "image"; metadata: AttachmentMetadata }
+  | { kind: "quote"; quote: Quote }
   | { kind: "file"; attachment: UploadedFileAttachment }
   | WorkspaceFileComposerAttachment
   | PluginResourceComposerAttachment

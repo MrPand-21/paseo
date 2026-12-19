@@ -220,6 +220,13 @@ export const ar: TranslationResources = {
       settingOff: "إيقاف",
     },
   },
+  quote: {
+    addToChat: "إضافة إلى الدردشة",
+    reply: "الرد",
+    remove: "إزالة الاقتباس",
+    openSource: "الانتقال إلى {{source}}",
+    cut: "تم اقتطاع الاقتباس إلى أول {{characters}} حرف",
+  },
   composer: {
     placeholders: {
       desktop: "أرسل رسالة إلى الوكيل أو ضع علامة على @files أو استخدم /commands و /skills",
@@ -476,6 +483,7 @@ export const ar: TranslationResources = {
       commentsOne: "تعليق واحد",
       commentsMany: "{{count}} تعليقات",
       textAttachment: "مرفق النص",
+      quote: "اقتباس",
       text: "نص",
       file: "ملف",
     },

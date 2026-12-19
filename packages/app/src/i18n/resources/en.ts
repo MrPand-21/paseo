@@ -218,6 +218,13 @@ export const en = {
       settingOff: "Off",
     },
   },
+  quote: {
+    addToChat: "Add to chat",
+    reply: "Reply",
+    remove: "Remove quote",
+    openSource: "Go to {{source}}",
+    cut: "Quote cut to the first {{characters}} characters",
+  },
   composer: {
     placeholders: {
       desktop: "Message the agent, tag @files, or use /commands and /skills",
@@ -467,6 +474,7 @@ export const en = {
       commentsOne: "1 comment",
       commentsMany: "{{count}} comments",
       textAttachment: "Text attachment",
+      quote: "Quote",
       text: "Text",
       file: "File",
     },

@@ -74,6 +74,11 @@ export function usePaneContext(): PaneContextValue {
   return value;
 }
 
+/** Opens a file of the workspace around this component, or null on a screen with no panes. */
+export function useOpenFileInWorkspace(): PaneContextValue["openFileInWorkspace"] | null {
+  return useContext(PaneContext)?.openFileInWorkspace ?? null;
+}
+
 /** The host of the pane around this component, or null on a screen with no panes. */
 export function usePaneHost(): PaneHost | null {
   return useContext(PaneContext)?.host ?? null;

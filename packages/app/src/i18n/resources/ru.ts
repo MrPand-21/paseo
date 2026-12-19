@@ -221,6 +221,13 @@ export const ru: TranslationResources = {
       settingOff: "Выкл",
     },
   },
+  quote: {
+    addToChat: "Добавить в чат",
+    reply: "Ответ",
+    remove: "Удалить цитату",
+    openSource: "Перейти к {{source}}",
+    cut: "Цитата обрезана до первых {{characters}} символов",
+  },
   composer: {
     placeholders: {
       desktop: "Напишите агенту сообщение, отметьте @files или используйте /commands и /skills.",
@@ -476,6 +483,7 @@ export const ru: TranslationResources = {
       commentsOne: "1 комментарий",
       commentsMany: "Комментарии: {{count}}",
       textAttachment: "Текстовое вложение",
+      quote: "Цитата",
       text: "Текст",
       file: "Файл",
     },

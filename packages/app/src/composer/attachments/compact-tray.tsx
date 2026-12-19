@@ -9,6 +9,7 @@ import {
   getFilePillContent,
   getForgeItemPillContent,
   getForgeItemReference,
+  getQuotePillContent,
   getWorkspaceFilePillContent,
   type AttachmentPillContent,
 } from "@/attachments/attachment-pill-content";
@@ -21,6 +22,7 @@ import {
   type AttachmentEntryActions,
 } from "@/components/compact-attachments/entries";
 import { composerWorkspaceAttachment } from "@/composer/attachments/workspace";
+import { getQuoteKey } from "@/attachments/quote";
 import { getWorkspaceFileAttachmentKey } from "@/attachments/workspace-file";
 import { getAttachmentKey } from "@/composer/attachments/workspace-cleanup";
 import { getPluginResourcePillContent } from "@/plugins/attachments/pill";
@@ -199,6 +201,20 @@ function describeComposerAttachment(input: DescribeComposerAttachmentInput): Att
       onRemove: remove,
       removeLabel: labels.removeFile,
       testID: "composer-file-attachment-pill",
+    });
+  }
+  if (attachment.kind === "quote") {
+    const { source, ...content } = getQuotePillContent(attachment.quote, t);
+    return contentEntry({
+      key: `quote:${getQuoteKey(attachment.quote)}`,
+      content,
+      type: source,
+      kind: { type: "other", name: source },
+      open: attachment.quote.source === "code" && attachment.quote.path ? call : null,
+      openLabel: t("quote.openSource", { source }),
+      onRemove: remove,
+      removeLabel: t("quote.remove"),
+      testID: "composer-quote-attachment-pill",
     });
   }
   if (attachment.kind === "workspace_file") {

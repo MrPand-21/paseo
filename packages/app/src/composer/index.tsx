@@ -158,7 +158,7 @@ import {
   useComposerKeyboardActions,
   useComposerKeyboardScope,
 } from "@/composer/keyboard-scope";
-import { usePaneHost } from "@/panels/pane-context";
+import { useOpenFileInWorkspace, usePaneHost } from "@/panels/pane-context";
 import { useSettingsCoversWorkspace } from "@/navigation/settings-presentation/covers-workspace";
 import { OverlayDismissalScope, useDismissOverlays } from "@/components/ui/overlay-dismissal";
 import type { PaneHost } from "@/panels/panel-manifest";
@@ -871,6 +871,7 @@ export function Composer({ isPaneFocused, ...props }: ComposerProps) {
   // user's own pane: closing the panel does not bring focus back.
   const isCompact = useIsCompactFormFactor();
   const paneHost = usePaneHost();
+  const openFileInWorkspace = useOpenFileInWorkspace();
   const mobilePanelTarget = usePanelStore(selectPresentedMobilePanel);
   const coveredByOverlayPanel = isCompact && isMobilePanelCoveringHost(mobilePanelTarget, paneHost);
   // Search from the sidebar uses the center pane as its context.
@@ -1775,12 +1776,19 @@ function ComposerContentImpl({
         attachment,
         setLightboxMetadata,
         openWorkspaceAttachment: openAttachment,
+        openQuoteSource: (quote) => {
+          if (quote.source !== "code" || !quote.path || !openFileInWorkspace) return;
+          openFileInWorkspace({
+            location: { path: quote.path, lineStart: quote.startLine, lineEnd: quote.endLine },
+            disposition: "preferred",
+          });
+        },
         openExternalUrl: (url) => {
           void openExternalUrl(url);
         },
       });
     },
-    [openAttachment],
+    [openAttachment, openFileInWorkspace],
   );
 
   const handleCancelAgent = useCallback(() => {

@@ -6,12 +6,15 @@ import FileText from "lucide-react-native/icons/file-text";
 import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import MessageSquareCode from "lucide-react-native/icons/message-square-code";
 import MousePointer2 from "lucide-react-native/icons/mouse-pointer-2";
+import Quote from "lucide-react-native/icons/quote";
 import { withUnistyles } from "react-native-unistyles";
 import type { AgentAttachment } from "@getpaseo/protocol/messages";
 import type {
+  Quote as QuoteAttachment,
   WorkspaceComposerAttachment,
   WorkspaceFileComposerAttachment,
 } from "@/attachments/types";
+import { getQuoteListDetail, getQuotePreview, getQuoteSourceLabel } from "@/attachments/quote";
 import type { ForgeSearchItem } from "@getpaseo/protocol/messages";
 import { getFileTypeLabel } from "@/attachments/file-types";
 import { isPullRequestContextAttachment } from "@/attachments/workspace-attachment-utils";
@@ -54,6 +57,9 @@ function getTextAttachmentSubtitle(
   if (attachment.contextKind === "chat_history") {
     return "Previous conversation";
   }
+  if (attachment.contextKind === "quote") {
+    return t("message.attachments.quote");
+  }
   return t("message.attachments.text");
 }
 
@@ -95,6 +101,13 @@ export function getAgentAttachmentPillContent(
           icon: attachmentGithubIssueIcon,
           title: attachment.externalResource.title,
           subtitle: `${attachment.externalResource.providerLabel} ${attachment.externalResource.identifier}`,
+        };
+      }
+      if (attachment.contextKind === "quote") {
+        return {
+          icon: attachmentQuoteIcon,
+          title: attachment.title ?? t("quote.reply"),
+          subtitle: getTextAttachmentSubtitle(attachment, t),
         };
       }
       return {
@@ -163,6 +176,23 @@ export function getWorkspaceFilePillContent(
   };
 }
 
+/** A quote: the start of its text over where it came from. The list shows the rest. */
+export function getQuotePillContent(
+  quote: QuoteAttachment,
+  t: TFunction,
+): AttachmentPillContent & { source: string } {
+  const replyLabel = t("quote.reply");
+  const cut = quote.omittedChars
+    ? `\n${t("quote.cut", { characters: quote.text.length.toLocaleString() })}`
+    : "";
+  return {
+    icon: attachmentQuoteIcon,
+    title: getQuotePreview(quote),
+    subtitle: `${getQuoteListDetail(quote, replyLabel)}${cut}`,
+    source: getQuoteSourceLabel(quote, replyLabel),
+  };
+}
+
 /** How a forge item is named: "PR" and "#12", or "issue" and "#12". */
 export function getForgeItemReference(item: ForgeSearchItem): {
   isChangeRequest: boolean;
@@ -194,6 +224,7 @@ const ThemedAttachmentGitPullRequest = withUnistyles(GitPullRequest);
 const ThemedAttachmentCircleDot = withUnistyles(CircleDot);
 const ThemedAttachmentMessageSquareCode = withUnistyles(MessageSquareCode);
 const ThemedAttachmentMousePointer = withUnistyles(MousePointer2);
+const ThemedAttachmentQuote = withUnistyles(Quote);
 
 const iconForegroundMutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 
@@ -208,6 +239,9 @@ const attachmentGithubIssueIcon = (
 );
 const attachmentFileIcon = (
   <ThemedAttachmentFileText size={ICON_SIZE.sm} uniProps={iconForegroundMutedMapping} />
+);
+const attachmentQuoteIcon = (
+  <ThemedAttachmentQuote size={ICON_SIZE.sm} uniProps={iconForegroundMutedMapping} />
 );
 const attachmentBrowserIcon = (
   <ThemedAttachmentMousePointer size={ICON_SIZE.sm} uniProps={iconForegroundMutedMapping} />

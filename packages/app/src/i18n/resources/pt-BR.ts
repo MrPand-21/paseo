@@ -221,6 +221,13 @@ export const ptBR: TranslationResources = {
       settingOff: "Desligado",
     },
   },
+  quote: {
+    addToChat: "Adicionar ao chat",
+    reply: "Resposta",
+    remove: "Remover citação",
+    openSource: "Ir para {{source}}",
+    cut: "Citação cortada nos primeiros {{characters}} caracteres",
+  },
   composer: {
     placeholders: {
       desktop: "Envie uma mensagem ao agente, marque @files ou use /commands e /skills",
@@ -473,6 +480,7 @@ export const ptBR: TranslationResources = {
       commentsOne: "1 comentário",
       commentsMany: "{{count}} comentários",
       textAttachment: "Anexo de texto",
+      quote: "Citação",
       text: "Texto",
       file: "Arquivo",
     },

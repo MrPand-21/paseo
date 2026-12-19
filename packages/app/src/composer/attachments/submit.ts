@@ -9,6 +9,7 @@ import {
   buildForgeAttachmentFromSearchItem,
   buildLegacyGitHubAttachmentFromSearchItem,
 } from "@/utils/review-attachments";
+import { quoteToAgentAttachment } from "@/attachments/quote";
 import { workspaceFileAttachmentToAgentAttachment } from "@/attachments/workspace-file";
 import { pluginResourceAttachmentToAgentAttachment } from "@/plugins/attachments";
 
@@ -57,6 +58,11 @@ export function splitComposerAttachmentsForSubmit(
 
     if (attachment.kind === "agent_attachment") {
       agentAttachments.push(attachment.attachment);
+      continue;
+    }
+
+    if (attachment.kind === "quote") {
+      agentAttachments.push(quoteToAgentAttachment(attachment.quote));
       continue;
     }
 
