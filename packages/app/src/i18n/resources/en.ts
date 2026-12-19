@@ -692,6 +692,23 @@ export const en = {
         showHiddenFiles: "Show hidden files",
       },
       openFiles: "Open files",
+      closeAll: "Close all",
+      search: {
+        placeholder: "Search",
+        matchCase: "Match case",
+        wholeWord: "Match whole word",
+        regex: "Use regular expression",
+        scopeFile: "Current file",
+        scopeRepository: "Repository",
+        summary: "{{matches}} matches in {{files}} files",
+        truncated: "Showing the first {{limit}} matches. Narrow the search to see the rest.",
+        noMatches: "No results",
+        noMatchesInFile: "No results in this file",
+        noFile: "Open a file to search it",
+        unsupported: "Search needs a newer daemon",
+        invalidRegex: "Invalid regular expression",
+        failed: "Search failed",
+      },
       drop: {
         tooLarge: '"{{name}}" is over the {{limit}} limit for drag and drop.',
         sourceChanged: '"{{name}}" changed during the move and was left where it was.',
@@ -892,6 +909,7 @@ export const en = {
         splitDown: "Split pane down",
         changes: "Changes",
         files: "Files",
+        search: "Search",
         pullRequest: "Pull request",
         terminalProfilesMenu: "Terminal profiles",
         editTerminalProfiles: "Edit profiles",
@@ -938,6 +956,7 @@ export const en = {
         closeTabsLeftTitle: "Close tabs to the left?",
         closeTabsRightTitle: "Close tabs to the right?",
         closeOtherTabsTitle: "Close other tabs?",
+        closeAllFilesTitle: "Close all open files?",
         bulk: {
           all: "This will archive {{agents}} agent(s), close {{terminals}} terminal(s), and close {{tabs}} tab(s). Any running process in a closed terminal will be stopped immediately.",
           agentsAndTerminals:
@@ -2656,6 +2675,11 @@ export const en = {
       subtitle: "Workspace files",
       tooltip: "Browse workspace files",
       chooseFile: "Choose a file",
+    },
+    search: {
+      label: "Search",
+      subtitle: "Search workspace files",
+      tooltip: "Search the workspace",
     },
     pullRequest: {
       label: "Pull request",

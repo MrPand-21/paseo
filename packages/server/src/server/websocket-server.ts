@@ -2873,6 +2873,7 @@ export class VoiceAssistantWebSocketServer {
         fsEntryOps: true,
         plaionFileMove: true,
         plaionFileImport: true,
+        plaionSearch: true,
         // COMPAT(fsEntryDuplicate): added in v0.3.0, remove gate after 2027-02-09.
         fsEntryDuplicate: true,
         // COMPAT(checkoutDiscardChanges): added in v0.3.0, remove gate after 2027-02-08.

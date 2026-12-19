@@ -701,6 +701,23 @@ export const ru: TranslationResources = {
         showHiddenFiles: "Показать скрытые файлы",
       },
       openFiles: "Открытые файлы",
+      closeAll: "Закрыть все",
+      search: {
+        placeholder: "Поиск",
+        matchCase: "Учитывать регистр",
+        wholeWord: "Слово целиком",
+        regex: "Регулярное выражение",
+        scopeFile: "Текущий файл",
+        scopeRepository: "Репозиторий",
+        summary: "Совпадений: {{matches}}, файлов: {{files}}",
+        truncated: "Показаны первые {{limit}} совпадений. Уточните запрос, чтобы увидеть остальные.",
+        noMatches: "Нет результатов",
+        noMatchesInFile: "Нет результатов в этом файле",
+        noFile: "Откройте файл, чтобы искать в нём",
+        unsupported: "Для поиска нужен более новый демон",
+        invalidRegex: "Недопустимое регулярное выражение",
+        failed: "Поиск не удался",
+      },
       drop: {
         tooLarge: "«{{name}}» превышает лимит {{limit}} для перетаскивания.",
         sourceChanged: "«{{name}}» изменился во время перемещения и остался на месте.",
@@ -903,6 +920,7 @@ export const ru: TranslationResources = {
         splitDown: "Разделить панель снизу",
         changes: "Изменения",
         files: "Файлы",
+        search: "Поиск",
         pullRequest: "PR",
         terminalProfilesMenu: "Профили терминала",
         editTerminalProfiles: "Изменить профили",
@@ -951,6 +969,7 @@ export const ru: TranslationResources = {
         closeTabsLeftTitle: "Закрыть вкладки слева?",
         closeTabsRightTitle: "Закрыть вкладки справа?",
         closeOtherTabsTitle: "Закрыть другие вкладки?",
+        closeAllFilesTitle: "Закрыть все открытые файлы?",
         bulk: {
           all: "Будут архивированы агенты ({{agents}}), закрыты терминалы ({{terminals}}) и вкладки ({{tabs}}). Все запущенные процессы в закрытых терминалах будут немедленно остановлены.",
           agentsAndTerminals:
@@ -2681,6 +2700,11 @@ export const ru: TranslationResources = {
       subtitle: "Файлы рабочего пространства",
       tooltip: "Просмотр файлов рабочего пространства",
       chooseFile: "Выберите файл",
+    },
+    search: {
+      label: "Поиск",
+      subtitle: "Поиск по файлам рабочей области",
+      tooltip: "Поиск по рабочей области",
     },
     pullRequest: {
       label: "PR",

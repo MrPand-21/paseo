@@ -157,6 +157,18 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     when: { mac: false, commandCenter: false, terminal: false },
   },
   {
+    id: "workspace-tab-target-search-cmd-shift-f-mac",
+    actionId: "paseo/workspace.tab.target.search",
+    combo: "Cmd+Shift+F",
+    when: { mac: true, commandCenter: false },
+  },
+  {
+    id: "workspace-tab-target-search-ctrl-shift-f-non-mac",
+    actionId: "paseo/workspace.tab.target.search",
+    combo: "Ctrl+Shift+F",
+    when: { mac: false, commandCenter: false, terminal: false },
+  },
+  {
     id: "workspace-tab-close-current-cmd-w-mac",
     actionId: "paseo/workspace.tab.close-current",
     combo: "Cmd+W",
@@ -535,13 +547,13 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
   {
     id: "view-toggle-focus-cmd-shift-f-mac",
     actionId: "paseo/workspace.focus.toggle",
-    combo: "Cmd+Shift+F",
+    combo: "Cmd+Alt+F",
     when: { mac: true, commandCenter: false },
   },
   {
     id: "view-toggle-focus-ctrl-shift-f-non-mac",
     actionId: "paseo/workspace.focus.toggle",
-    combo: "Ctrl+Shift+F",
+    combo: "Ctrl+Alt+F",
     when: { mac: false, commandCenter: false, terminal: false },
   },
   // --- Theme cycling ---

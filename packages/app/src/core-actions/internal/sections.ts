@@ -90,6 +90,7 @@ const SHORTCUT_SECTIONS: readonly ShortcutSectionDefinition[] = [
         labelKey: "workspace.tabs.actions.changes",
       },
       { actionId: "paseo/workspace.tab.target.files", labelKey: "workspace.tabs.actions.files" },
+      { actionId: "paseo/workspace.tab.target.search", labelKey: "workspace.tabs.actions.search" },
       {
         actionId: "paseo/workspace.tab.close-current",
         labelKey: "settings.shortcuts.help.closeCurrentTab",

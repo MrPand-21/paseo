@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import X from "lucide-react-native/icons/x";
 import { MaterialFileIcon } from "@/components/material-file-icon";
@@ -25,6 +25,7 @@ import {
   useWorkspaceLayoutStore,
   type WorkspaceLayout,
 } from "@/stores/workspace-layout-store";
+import { closeWorkspaceTabs } from "@/workspace-tabs/close";
 import { useWorkspaceScreenModel } from "@/workspace/context";
 
 const MAX_VISIBLE_ROWS = 8;
@@ -175,8 +176,18 @@ export function FileExplorerOpenFiles() {
   const header = useRowHover();
   const headerAccessibilityState = useMemo(() => ({ expanded: !collapsed }), [collapsed]);
   const closeTab = useCallback((tabId: string) => void commands.tabs.close(tabId), [commands]);
+  const closeAll = useCallback(
+    () =>
+      void closeWorkspaceTabs(
+        workspace.key,
+        openFiles.map((file) => file.tabId),
+        "files",
+      ),
+    [openFiles, workspace.key],
+  );
   const title = t("workspace.fileExplorer.openFiles");
   const closeLabel = t("workspace.tabs.menu.close");
+  const closeAllLabel = t("workspace.fileExplorer.closeAll");
 
   if (openFiles.length === 0) {
     return null;
@@ -200,6 +211,17 @@ export function FileExplorerOpenFiles() {
         accessibilityState={headerAccessibilityState}
         aria-expanded={!collapsed}
         pressTestID="file-explorer-open-files-header"
+        actions={
+          <Pressable
+            onPress={closeAll}
+            accessibilityRole="button"
+            accessibilityLabel={closeAllLabel}
+            style={styles.closeAll}
+            testID="file-explorer-open-files-close-all"
+          >
+            <Text style={styles.closeAllText}>{closeAllLabel}</Text>
+          </Pressable>
+        }
       >
         <TreeChevron expanded={!collapsed} />
         <Text style={header.isHovered ? styles.titleLit : styles.title} numberOfLines={1}>
@@ -273,6 +295,12 @@ const styles = StyleSheet.create((theme) => {
       marginLeft: theme.spacing[1],
       marginRight: iconButtonChromeHang("small"),
     },
+    closeAll: {
+      paddingHorizontal: theme.spacing[1.5],
+      paddingVertical: theme.spacing[0.5],
+      borderRadius: theme.borderRadius.sm,
+    },
+    closeAllText: { ...title, color: theme.colors.foregroundMuted },
     closeSlotHidden: {
       opacity: 0,
       pointerEvents: "none",

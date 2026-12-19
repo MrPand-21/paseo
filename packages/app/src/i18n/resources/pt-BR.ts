@@ -698,6 +698,23 @@ export const ptBR: TranslationResources = {
         showHiddenFiles: "Mostrar arquivos ocultos",
       },
       openFiles: "Arquivos abertos",
+      closeAll: "Fechar tudo",
+      search: {
+        placeholder: "Pesquisar",
+        matchCase: "Diferenciar maiúsculas e minúsculas",
+        wholeWord: "Palavra inteira",
+        regex: "Usar expressão regular",
+        scopeFile: "Arquivo atual",
+        scopeRepository: "Repositório",
+        summary: "{{matches}} correspondências em {{files}} arquivos",
+        truncated: "Mostrando as primeiras {{limit}} correspondências. Refine a busca para ver o resto.",
+        noMatches: "Nenhum resultado",
+        noMatchesInFile: "Nenhum resultado neste arquivo",
+        noFile: "Abra um arquivo para pesquisá-lo",
+        unsupported: "A pesquisa exige um daemon mais recente",
+        invalidRegex: "Expressão regular inválida",
+        failed: "A pesquisa falhou",
+      },
       drop: {
         tooLarge: '"{{name}}" passa do limite de {{limit}} para arrastar e soltar.',
         sourceChanged: '"{{name}}" mudou durante a movimentação e ficou onde estava.',
@@ -899,6 +916,7 @@ export const ptBR: TranslationResources = {
         splitDown: "Dividir painel abaixo",
         changes: "Alterações",
         files: "Arquivos",
+        search: "Pesquisar",
         pullRequest: "Pull request",
         terminalProfilesMenu: "Perfis de terminal",
         editTerminalProfiles: "Editar perfis",
@@ -946,6 +964,7 @@ export const ptBR: TranslationResources = {
         closeTabsLeftTitle: "Fechar abas à esquerda?",
         closeTabsRightTitle: "Fechar abas à direita?",
         closeOtherTabsTitle: "Fechar outras abas?",
+        closeAllFilesTitle: "Fechar todos os arquivos abertos?",
         bulk: {
           all: "Isso vai arquivar {{agents}} agente(s), fechar {{terminals}} terminal(ais) e fechar {{tabs}} aba(s). Qualquer processo em execução em um terminal fechado será interrompido imediatamente.",
           agentsAndTerminals:
@@ -2668,6 +2687,11 @@ export const ptBR: TranslationResources = {
       subtitle: "Arquivos do espaço de trabalho",
       tooltip: "Explorar arquivos do espaço de trabalho",
       chooseFile: "Escolha um arquivo",
+    },
+    search: {
+      label: "Pesquisar",
+      subtitle: "Pesquisar arquivos do espaço de trabalho",
+      tooltip: "Pesquisar no espaço de trabalho",
     },
     pullRequest: {
       label: "Pull request",

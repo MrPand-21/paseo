@@ -1357,14 +1357,13 @@ function restoreEmptyPanesInNode(
   if (node.kind === "pane") {
     return node.pane.tabs.length > 0
       ? node
-      : createPaneNode({
-          id: node.pane.id,
-          tabs:
-            node.pane.id === explorerSidebarPaneId
-              ? createDefaultExplorerSidebarTabs()
-              : [createNewWorkspaceTab()],
-          hidden: node.pane.hidden,
-        });
+      : node.pane.id === explorerSidebarPaneId
+        ? createDefaultExplorerSidebarPane({ id: node.pane.id, hidden: node.pane.hidden })
+        : createPaneNode({
+            id: node.pane.id,
+            tabs: [createNewWorkspaceTab()],
+            hidden: node.pane.hidden,
+          });
   }
   return createGroupNode({
     id: node.group.id,
@@ -1456,12 +1455,52 @@ export function createDefaultLayout(): WorkspaceLayout {
 
 function createDefaultExplorerSidebarTabs(): WorkspaceTab[] {
   const createdAt = Date.now();
-  const targets = [{ kind: "files" }, { kind: "changes_tree" }] as const;
+  const targets = [{ kind: "search" }, { kind: "files" }, { kind: "changes_tree" }] as const;
   return targets.map((target) => ({
     tabId: buildDeterministicWorkspaceTabId(target),
     target,
     createdAt,
   }));
+}
+
+/** The Explorer's own tabs, with Files showing first. */
+function createDefaultExplorerSidebarPane(input: {
+  id: string;
+  hidden?: boolean;
+}): SplitNodeInternal {
+  return createPaneNode({
+    id: input.id,
+    tabs: createDefaultExplorerSidebarTabs(),
+    focusedTabId: buildDeterministicWorkspaceTabId({ kind: "files" }),
+    hidden: input.hidden,
+  });
+}
+
+/**
+ * Puts Search in front of the Explorer's tabs and selects Files, once, for a layout saved before
+ * Search existed. A layout that already has a Search tab is returned as it is.
+ */
+export function seedExplorerSearchTabInLayout(
+  layout: WorkspaceLayout,
+  explorerPaneId: string | null,
+): WorkspaceLayout {
+  const searchTarget = { kind: "search" } as const;
+  const searchTabId = buildDeterministicWorkspaceTabId(searchTarget);
+  const filesTabId = buildDeterministicWorkspaceTabId({ kind: "files" });
+  const pane = explorerPaneId ? findPaneById(layout.root, explorerPaneId) : null;
+  if (!pane || pane.tabIds.includes(searchTabId)) {
+    return layout;
+  }
+  const root = updatePaneInTree(asInternalNode(layout.root), {
+    paneId: pane.id,
+    updater: (internal) => ({
+      ...internal,
+      tabs: [{ tabId: searchTabId, target: searchTarget, createdAt: Date.now() }, ...internal.tabs],
+      tabIds: [searchTabId, ...internal.tabIds],
+      focusedTabId: internal.tabIds.includes(filesTabId) ? filesTabId : internal.focusedTabId,
+    }),
+  });
+  return { ...layout, root };
 }
 
 /** The desktop companion pane exists before it is first shown. */
@@ -1472,11 +1511,7 @@ export function createWorkspaceLayoutWithExplorerSidebar(): WorkspaceLayout {
       direction: "horizontal",
       children: [
         createPaneNode({ id: DEFAULT_PANE_ID, tabs: [createNewWorkspaceTab()] }),
-        createPaneNode({
-          id: EXPLORER_SIDEBAR_PANE_ID,
-          tabs: createDefaultExplorerSidebarTabs(),
-          hidden: true,
-        }),
+        createDefaultExplorerSidebarPane({ id: EXPLORER_SIDEBAR_PANE_ID, hidden: true }),
       ],
       sizes: [0.78, 0.22],
     }),

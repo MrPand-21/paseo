@@ -694,6 +694,23 @@ export const ko: TranslationResources = {
         showHiddenFiles: "숨겨진 파일 표시",
       },
       openFiles: "열린 파일",
+      closeAll: "모두 닫기",
+      search: {
+        placeholder: "검색",
+        matchCase: "대/소문자 구분",
+        wholeWord: "단어 단위로 일치",
+        regex: "정규식 사용",
+        scopeFile: "현재 파일",
+        scopeRepository: "저장소",
+        summary: "{{files}}개 파일에서 {{matches}}개 일치",
+        truncated: "처음 {{limit}}개 일치 항목을 표시합니다. 검색 범위를 좁혀 나머지를 확인하세요.",
+        noMatches: "결과 없음",
+        noMatchesInFile: "이 파일에 결과가 없습니다",
+        noFile: "검색하려면 파일을 여세요",
+        unsupported: "검색하려면 더 최신 데몬이 필요합니다",
+        invalidRegex: "잘못된 정규식",
+        failed: "검색 실패",
+      },
       drop: {
         tooLarge: '"{{name}}"이(가) 드래그 앤 드롭 한도 {{limit}}를 초과합니다.',
         sourceChanged: '"{{name}}"이(가) 이동 중에 변경되어 원래 위치에 그대로 두었습니다.',
@@ -896,6 +913,7 @@ export const ko: TranslationResources = {
         splitDown: "창을 아래로 분할",
         changes: "변경 사항",
         files: "파일",
+        search: "검색",
         pullRequest: "풀 리퀘스트",
         terminalProfilesMenu: "터미널 프로필",
         editTerminalProfiles: "프로필 편집",
@@ -942,6 +960,7 @@ export const ko: TranslationResources = {
         closeTabsLeftTitle: "왼쪽 탭을 닫을까요?",
         closeTabsRightTitle: "오른쪽 탭을 닫을까요?",
         closeOtherTabsTitle: "다른 탭을 닫을까요?",
+        closeAllFilesTitle: "열려 있는 파일을 모두 닫을까요?",
         bulk: {
           all: "에이전트 {{agents}}개를 보관하고, 터미널 {{terminals}}개를 닫고, 탭 {{tabs}}개를 닫습니다. 닫히는 터미널에서 실행 중인 프로세스는 즉시 중지됩니다.",
           agentsAndTerminals:
@@ -2656,6 +2675,11 @@ export const ko: TranslationResources = {
       subtitle: "워크스페이스 파일",
       tooltip: "워크스페이스 파일 탐색",
       chooseFile: "파일 선택",
+    },
+    search: {
+      label: "검색",
+      subtitle: "작업 공간 파일 검색",
+      tooltip: "작업 공간 검색",
     },
     pullRequest: {
       label: "풀 리퀘스트",

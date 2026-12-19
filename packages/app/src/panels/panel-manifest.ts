@@ -223,6 +223,21 @@ const manifests = {
       toParams: () => ({}),
     }),
   },
+  search: {
+    kind: "search",
+    supportedHosts: ["explorer"],
+    showCloseButton: false,
+    singleton: true,
+    oneTabPerInstance: true,
+    compactSheet: null,
+    resourceKey: () => "search",
+    public: publicPanel<"search", Record<string, never>>({
+      publicId: "paseo/search",
+      params: noParams,
+      toRequest: () => ({ target: { kind: "search" } }),
+      toParams: () => ({}),
+    }),
+  },
   pull_request: {
     kind: "pull_request",
     supportedHosts: ["main", "explorer"],

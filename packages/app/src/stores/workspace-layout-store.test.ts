@@ -265,6 +265,7 @@ function contentTabs(tabs: WorkspaceTab[]): WorkspaceTab[] {
   return tabs.filter(
     (tab) =>
       tab.target.kind !== "new_tab" &&
+      tab.target.kind !== "search" &&
       tab.target.kind !== "files" &&
       tab.target.kind !== "changes_tree",
   );
@@ -276,17 +277,18 @@ function expectGroup(node: SplitNode): Extract<SplitNode, { kind: "group" }> {
 }
 
 describe("workspace-layout-store helpers", () => {
-  it("seeds Files and Changes in the default Explorer sidebar", () => {
+  it("seeds Search, Files and Changes in the default Explorer sidebar, with Files showing", () => {
     const layout = createWorkspaceLayoutWithExplorerSidebar();
     const tabs = collectAllTabs(layout.root);
 
     expect(tabs.map((tab) => tab.target)).toEqual([
       { kind: "new_tab" },
+      { kind: "search" },
       { kind: "files" },
       { kind: "changes_tree" },
     ]);
     expect(findPaneById(layout.root, "explorer")?.focusedTabId).toBe(
-      tabs.find((tab) => tab.target.kind === "changes_tree")?.tabId,
+      tabs.find((tab) => tab.target.kind === "files")?.tabId,
     );
   });
 
@@ -310,6 +312,7 @@ describe("workspace-layout-store helpers", () => {
     const restoredTabs = collectAllTabs(restored.getState().layoutByWorkspace.workspace.root);
     expect(restoredTabs.map((tab) => tab.target)).toEqual([
       { kind: "new_tab" },
+      { kind: "search" },
       { kind: "files" },
       { kind: "changes_tree" },
     ]);
@@ -536,6 +539,7 @@ describe("workspace-layout-store version 2 migration", () => {
     const tabsById = new Map(collectAllTabs(layout.root).map((tab) => [tab.tabId, tab]));
     const explorerPane = findPaneById(layout.root, explorerPaneId);
     expect(explorerPane?.tabIds.map((tabId) => tabsById.get(tabId)?.target)).toEqual([
+      { kind: "search" },
       { kind: "files" },
       { kind: "changes_tree" },
     ]);
@@ -1473,6 +1477,7 @@ describe("workspace-layout-store actions", () => {
     expect(explorerPane?.hidden).toBe(true);
     const tabsById = new Map(collectAllTabs(layout.root).map((tab) => [tab.tabId, tab]));
     expect(explorerPane?.tabIds.map((tabId) => tabsById.get(tabId)?.target)).toEqual([
+      { kind: "search" },
       { kind: "files" },
       { kind: "changes_tree" },
     ]);
@@ -1546,6 +1551,7 @@ describe("workspace-layout-store actions", () => {
     expect(collectAllTabs(layout.root).map((tab) => tab.target.kind)).toEqual([
       "agent",
       "agent",
+      "search",
       "files",
       "changes_tree",
       "pull_request",
@@ -1584,7 +1590,7 @@ describe("workspace-layout-store actions", () => {
       const persisted = await AsyncStorage.getItem("workspace-layout-state");
       expect(persisted).not.toBeNull();
       const root = JSON.parse(persisted ?? "{}").state.layoutByWorkspace[workspaceKey].root;
-      expect(collectTabIds(root)).toEqual([first, second, "files", "changes_tree"]);
+      expect(collectTabIds(root)).toEqual([first, second, "search", "files", "changes_tree"]);
     });
 
     const restored = createWorkspaceLayoutStore(createDeterministicWorkspaceLayoutIds());
@@ -2684,7 +2690,7 @@ describe("workspace-layout-store actions", () => {
     let layout = workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
     expect(findPaneById(layout.root, paneId)).toMatchObject({
       hidden: true,
-      tabIds: ["files", "changes_tree"],
+      tabIds: ["search", "files", "changes_tree"],
     });
     expect(expectGroup(layout.root).group.sizes).toEqual(sizes);
     expect(layout.focusedPaneId).toBe("main");
@@ -2692,7 +2698,7 @@ describe("workspace-layout-store actions", () => {
     store.showExplorerSidebar(workspaceKey);
     layout = workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
     expect(findPaneById(layout.root, paneId)).toMatchObject({
-      tabIds: ["files", "changes_tree"],
+      tabIds: ["search", "files", "changes_tree"],
     });
     expect(findPaneById(layout.root, paneId)?.hidden).toBeUndefined();
     expect(expectGroup(layout.root).group.sizes).toEqual(sizes);
@@ -2776,7 +2782,7 @@ describe("workspace-layout-store actions", () => {
     expect(layout.focusedPaneId).toBe("main");
     expect(findPaneById(layout.root, paneId)).toMatchObject({
       focusedTabId: targetTabId,
-      tabIds: ["files", "changes_tree", targetTabId],
+      tabIds: ["search", "files", "changes_tree", targetTabId],
     });
     expect(findPaneById(layout.root, paneId)?.hidden).toBeUndefined();
     expect(expectGroup(layout.root).group.sizes).toEqual(group.sizes);
@@ -3326,6 +3332,7 @@ describe("workspace-layout-store actions", () => {
     expect(findPaneById(layout.root, explorerSidebarPaneId)?.hidden).toBeUndefined();
     expect(findPaneById(layout.root, "main")?.tabIds).toEqual([fileTabId]);
     expect(findPaneById(layout.root, explorerSidebarPaneId)?.tabIds).toEqual([
+      "search",
       "files",
       "changes_tree",
     ]);
@@ -3469,6 +3476,7 @@ describe("workspace-layout-store actions", () => {
         kind: "working_diff",
         focusPath: "src/a.ts",
       },
+      { kind: "search" },
       { kind: "files" },
       { kind: "changes_tree" },
     ]);
@@ -3983,6 +3991,7 @@ describe("workspace-layout-store actions", () => {
     const layout = initialized.layoutByWorkspace[workspaceKey];
     expect(collectAllTabs(layout.root).map((tab) => tab.target)).toEqual([
       { kind: "new_tab" },
+      { kind: "search" },
       { kind: "files" },
       { kind: "changes_tree" },
     ]);
