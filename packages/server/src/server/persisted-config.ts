@@ -462,6 +462,14 @@ export const PersistedConfigSchema = z
         resumePrompt: z.string().optional(),
         catalogRefreshTimeoutMs: z.number().int().positive().max(2_147_483_647).optional(),
         metadataGeneration: AgentMetadataGenerationSchema.optional(),
+        // Plaion fork: move an agent to another login of its provider at a usage limit.
+        rotation: z
+          .object({
+            enabled: z.boolean().optional(),
+            exclude: z.array(z.string()).optional(),
+          })
+          .strict()
+          .optional(),
         skills: z
           .object({ selection: ConfigAgentSkillSelectionSchema.optional() })
           .strict()

@@ -2905,6 +2905,7 @@ export class VoiceAssistantWebSocketServer {
         plaionComposerSuggestion: true,
         plaionCommitRecap: true,
         plaionConnections: true,
+        plaionProviderRotation: true,
       },
     };
   }

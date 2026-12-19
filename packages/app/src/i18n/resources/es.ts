@@ -565,6 +565,12 @@ export const es: TranslationResources = {
       trimmed: "Recortado: {{reasons}}",
       reasonTailWindow: "historial anterior fuera de la ventana",
       reasonCharBudget: "límite de caracteres",
+      switchedAccount: "Cuenta cambiada: {{from}} → {{to}} ({{detail}})",
+      limitFiveHour: "límite de 5 horas",
+      limitWeekly: "límite semanal",
+      limitWeeklyModel: "límite semanal del modelo",
+      limitUsage: "límite de uso",
+      limitResets: "{{limit}}, se restablece {{time}}",
     },
     compaction: {
       loading: "Compactando...",

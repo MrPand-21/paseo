@@ -424,6 +424,7 @@ import {
   PlaionSearchRequestSchema,
   PlaionSearchResponseSchema,
 } from "./plaion/search.js";
+import { PlaionRotationFeatureFlags, ProviderSwitchCauseSchema } from "./plaion/rotation.js";
 import type {
   AgentCapabilityFlags,
   AgentMetric,
@@ -991,6 +992,8 @@ export const AgentTimelineItemPayloadSchema: z.ZodType<AgentTimelineItem, unknow
       budgetChars: z.number().int().nonnegative(),
       omittedReasons: z.array(z.string()).optional(),
     }),
+    // Plaion fork: present when the daemon switched by itself, e.g. at a usage limit.
+    cause: ProviderSwitchCauseSchema.optional(),
   }),
 ]);
 
@@ -4851,6 +4854,7 @@ export const ServerInfoStatusPayloadSchema = z
         ...PlaionAiFeatureFlags,
         ...PlaionConnectionsFeatureFlags,
         ...PlaionSearchFeatureFlags,
+        ...PlaionRotationFeatureFlags,
         // COMPAT(fsEntryDuplicate): added in v0.3.0, remove gate after 2027-02-09.
         fsEntryDuplicate: z.boolean().optional(),
         // COMPAT(checkoutDiscardChanges): added in v0.3.0, remove gate after 2027-02-08.

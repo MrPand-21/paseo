@@ -560,6 +560,12 @@ export const ko: TranslationResources = {
       trimmed: "생략됨: {{reasons}}",
       reasonTailWindow: "창 범위를 벗어난 이전 기록",
       reasonCharBudget: "문자 수 제한",
+      switchedAccount: "계정 전환됨: {{from}} → {{to}} ({{detail}})",
+      limitFiveHour: "5시간 한도",
+      limitWeekly: "주간 한도",
+      limitWeeklyModel: "모델 주간 한도",
+      limitUsage: "사용량 한도",
+      limitResets: "{{limit}}, {{time}}에 초기화",
     },
     compaction: {
       loading: "압축하는 중...",

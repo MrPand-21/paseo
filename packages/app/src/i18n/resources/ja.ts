@@ -565,6 +565,12 @@ export const ja: TranslationResources = {
       trimmed: "省略: {{reasons}}",
       reasonTailWindow: "ウィンドウ外の古い履歴",
       reasonCharBudget: "文字数上限",
+      switchedAccount: "アカウントを切り替えました: {{from}} → {{to}}（{{detail}}）",
+      limitFiveHour: "5時間の上限",
+      limitWeekly: "週間の上限",
+      limitWeeklyModel: "モデルの週間上限",
+      limitUsage: "使用量の上限",
+      limitResets: "{{limit}}、{{time}} にリセット",
     },
     compaction: {
       loading: "コンテキストを圧縮中...",

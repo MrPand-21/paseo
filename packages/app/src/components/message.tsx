@@ -45,6 +45,7 @@ import type {
   McpToolIdentity,
 } from "@getpaseo/protocol/agent-types";
 import type { AgentAttachment } from "@getpaseo/protocol/messages";
+import type { ProviderSwitchCause } from "@getpaseo/protocol/plaion/rotation";
 import ArrowRightLeft from "lucide-react-native/icons/arrow-right-left";
 import Check from "lucide-react-native/icons/check";
 import CheckSquare from "lucide-react-native/icons/square-check-big";
@@ -86,6 +87,7 @@ import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { capAssistantMessageForRender, getUtf8ByteLength } from "./assistant-message-render-limit";
 import { getTurnDurationLabel } from "./assistant-turn-footer-label";
 import { getCompactionMarkerLabel } from "./message-compaction-label";
+import { getProviderSwitchLabel } from "./message-provider-switch-label";
 import { PlanCard } from "./plan-card";
 import { ToolCallDetailsContent } from "./tool-call-details";
 import { useToolCallSheet } from "./tool-call-sheet";
@@ -1310,6 +1312,7 @@ export interface ProviderSwitchMarkerProps {
   fromModel?: string | null;
   toModel?: string | null;
   context?: ProviderSwitchContextSummary;
+  cause?: ProviderSwitchCause;
 }
 
 const providerSwitchStylesheet = StyleSheet.create((theme) => ({
@@ -1402,6 +1405,7 @@ export const ProviderSwitchMarker = memo(function ProviderSwitchMarker({
   fromModel,
   toModel,
   context,
+  cause,
 }: ProviderSwitchMarkerProps) {
   const { t } = useTranslation();
   const { entries: providerEntries } = useProvidersSnapshot(serverId);
@@ -1413,10 +1417,7 @@ export const ProviderSwitchMarker = memo(function ProviderSwitchMarker({
   const fromModelLabel = resolveProviderSwitchModelLabel(fromProvider, fromModel, providerEntries);
   const toModelLabel = resolveProviderSwitchModelLabel(toProvider, toModel, providerEntries);
 
-  const title = t("message.providerSwitch.switched", {
-    from: fromLabel,
-    to: toLabel,
-  });
+  const title = getProviderSwitchLabel({ from: fromLabel, to: toLabel, cause });
   const contextLine = context
     ? t("message.providerSwitch.contextSummary", {
         count: context.includedItems,

@@ -210,6 +210,7 @@ import type {
   ProviderOverride,
 } from "./agent/provider-launch-config.js";
 import { type PersistedConfig } from "./persisted-config.js";
+import { wireDaemonProviderRotation } from "./plaion/rotation/daemon.js";
 import { releaseWorkspaceServicePortPlan } from "./workspace-service-port-registry.js";
 import { FileObserver } from "./file-explorer/observer.js";
 import { ProjectConfigStore } from "../utils/paseo-config-file.js";
@@ -1225,6 +1226,15 @@ async function assemblePaseoDaemon({
   const unsubscribeObservedUsage = agentManager.onUsageObserved((agentId, observation) =>
     pluginRuntime.observeUsage(agentId, observation),
   );
+  // Plaion fork: an agent whose turn fails at a usage limit continues on another account.
+  const stopProviderRotation = wireDaemonProviderRotation({
+    agentManager,
+    logger,
+    paseoHome: config.paseoHome,
+    providerSnapshotManager,
+    pluginRuntime,
+    usageEnabled: () => daemonConfigStore.get().usage?.enabled !== false,
+  });
 
   const whatsappBridge = new WhatsAppBridge({
     dir: path.join(config.paseoHome, "plaion", "whatsapp"),
@@ -2460,6 +2470,7 @@ async function assemblePaseoDaemon({
       unsubscribeWhatsApp();
       whatsappBridge.dispose();
       setWhatsAppBridge(null);
+      stopProviderRotation();
       unsubscribeRunningAgentInvalidation();
       runningAgentCwdById.clear();
       await pluginRuntime.stopAllPlugins().catch(() => undefined);
@@ -2497,6 +2508,7 @@ async function assemblePaseoDaemon({
       unsubscribeWhatsApp();
       whatsappBridge.dispose();
       setWhatsAppBridge(null);
+      stopProviderRotation();
       unsubscribeRunningAgentInvalidation();
       runningAgentCwdById.clear();
       unsubscribeServiceTunnelStatus();

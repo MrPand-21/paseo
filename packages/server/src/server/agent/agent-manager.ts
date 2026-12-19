@@ -114,6 +114,7 @@ import {
   renderProviderPromptText,
 } from "./provider-switch/index.js";
 import type { AgentOwner } from "./agent-owner.js";
+import { openSwitchTarget, switchKeptNativeSession } from "../plaion/switch-carry-over.js";
 import type {
   AgentTimelineFetchOptions,
   AgentTimelineFetchResult,
@@ -292,6 +293,8 @@ export interface SwitchAgentProviderInput {
   providerOptions?: ProviderOptions | null;
   prompt: AgentPromptInput;
   messageId: string;
+  /** Why the daemon switches by itself; recorded on the timeline marker. */
+  cause?: ProviderSwitchTimelineItem["cause"];
   /**
    * Cut a running turn for the switch instead of rejecting it. The cut is not a Stop. A target
    * that is disabled or unavailable leaves the turn running.
@@ -309,6 +312,34 @@ export interface SwitchAgentProviderInput {
     switchReservationToken: string,
   ) => Promise<void>;
 }
+
+function optionalSwitchCause(cause: SwitchAgentProviderInput["cause"]): {
+  cause?: NonNullable<SwitchAgentProviderInput["cause"]>;
+} {
+  return cause ? { cause } : {};
+}
+
+/** A foreground turn that just failed, offered to a daemon policy before the failure is recorded. */
+export interface FailedForegroundTurn {
+  agentId: string;
+  provider: AgentProvider;
+  model: string | null;
+  event: Extract<AgentStreamEvent, { type: "turn_failed" }>;
+}
+
+/**
+ * `publish` leaves the failure as it is, with an optional plain timeline line after it.
+ * `take_over` absorbs it: clients see the turn replaced, no plugin hears of it, and `start` runs
+ * once the turn is finalized. A take-over that then cannot continue the agent ends in
+ * `publishAbsorbedTurnFailure`.
+ */
+export type TurnFailureVerdict =
+  | { kind: "publish"; notice?: string }
+  | { kind: "take_over"; start: () => void };
+
+export type TurnFailureHook = (turn: FailedForegroundTurn) => Promise<TurnFailureVerdict>;
+
+const TAKEN_OVER_TURN_REASON = "taken over after a failure";
 
 export interface SwitchAgentProviderResult {
   agent: ManagedAgent;
@@ -807,6 +838,8 @@ interface StreamEventDispatch {
   eventTurnId: string | undefined;
   terminalDisposition: ActiveTurnTerminalDisposition;
   flags: StreamEventFlags;
+  /** A plain line a daemon policy adds to a failed turn's message. */
+  failureNotice?: string;
 }
 
 interface ManagedAgentBase {
@@ -840,8 +873,11 @@ interface ManagedAgentBase {
   inFlightPermissionResponses: Set<string>;
   /** Requests the tool policy answered, whose resolution no client has to hear about. */
   policyAnsweredPermissions: Set<string>;
-  /** Claims the next turn across a replacement or ready queued follow-up without falsifying raw lifecycle. */
-  pendingTurnClaim: "replacement" | "queued_follow_up" | null;
+  /**
+   * Claims the next turn across a replacement, a ready queued follow-up or a failure a daemon
+   * policy took over, without falsifying raw lifecycle.
+   */
+  pendingTurnClaim: "replacement" | "queued_follow_up" | "takeover" | null;
   persistence: AgentPersistenceHandle | null;
   lastUserMessageAt: Date | null;
   activeTurnId: string | null;
@@ -1408,6 +1444,7 @@ export class AgentManager {
     onForegroundTurnFinalized: (agentId: string) => void;
   } | null = null;
   private readonly usageListeners = new Set<UsageObservedListener>();
+  private turnFailureHook: TurnFailureHook | null = null;
   private readonly idFactory: () => string;
   private readonly registry?: AgentStorage;
   private readonly previousStatuses = new Map<string, AgentLifecycleStatus>();
@@ -1920,6 +1957,13 @@ export class AgentManager {
     return null;
   }
 
+  private isProviderSwitchUnsettled(agentId: string): boolean {
+    return (
+      this.providerSwitchReservations.has(agentId) ||
+      this.findPendingProviderSwitchWait(agentId) !== null
+    );
+  }
+
   private hasOtherProviderSwitchReservation(agentId: string, ignoreToken?: string): boolean {
     const current = this.providerSwitchReservations.get(agentId);
     return current !== undefined && current.token !== ignoreToken;
@@ -2005,6 +2049,55 @@ export class AgentManager {
   onUsageObserved(listener: UsageObservedListener): () => void {
     this.usageListeners.add(listener);
     return () => this.usageListeners.delete(listener);
+  }
+
+  /** Lets one daemon policy take over a failed foreground turn before it is published. */
+  setTurnFailureHook(hook: TurnFailureHook | null): void {
+    this.turnFailureHook = hook;
+  }
+
+  /**
+   * Publishes a failure a take-over absorbed and then could not continue from, the way the turn
+   * would have failed without it. Does nothing when another turn runs or already failed.
+   */
+  async publishAbsorbedTurnFailure(
+    agentId: string,
+    event: FailedForegroundTurn["event"],
+    notice?: string,
+  ): Promise<void> {
+    const agent = this.agents.get(agentId);
+    if (!agent) return;
+    if (agent.pendingTurnClaim === "takeover") agent.pendingTurnClaim = null;
+    const lifecycle: AgentLifecycleStatus = agent.lifecycle;
+    if (this.hasInFlightRun(agentId) || lifecycle === "error") return;
+    agent.lastError = event.error;
+    await this.appendSystemErrorTimelineMessage(
+      agent,
+      event.provider,
+      this.formatTurnFailedMessage(event, notice),
+    );
+    agent.lifecycle = "error";
+    this.touchUpdatedAt(agent);
+    this.emitState(agent, { finishedTurnId: event.turnId });
+    this.dispatchStream(agentId, event, { timestamp: new Date().toISOString() });
+  }
+
+  private async offerFailedTurn(
+    agent: ActiveManagedAgent,
+    event: AgentStreamEvent,
+  ): Promise<TurnFailureVerdict | null> {
+    if (event.type !== "turn_failed" || !this.turnFailureHook) return null;
+    try {
+      return await this.turnFailureHook({
+        agentId: agent.id,
+        provider: agent.provider,
+        model: agent.runtimeInfo?.model ?? agent.config.model ?? null,
+        event,
+      });
+    } catch (error) {
+      this.logger.warn({ err: error, agentId: agent.id }, "Turn failure hook failed");
+      return null;
+    }
   }
 
   subscribe(callback: AgentSubscriber, options?: SubscribeOptions): () => void {
@@ -3259,7 +3352,9 @@ export class AgentManager {
     });
     const result: SwitchAgentProviderResult = {
       agent,
-      handoffPrompt: prependHandoffAttachment(input.prompt, handoff.attachment),
+      handoffPrompt: switchKeptNativeSession(markerRow?.item)
+        ? input.prompt
+        : prependHandoffAttachment(input.prompt, handoff.attachment),
       markerSeq: activeHead.activeSegmentStartSeq,
       context: handoff.summary,
     };
@@ -3416,7 +3511,20 @@ export class AgentManager {
         own: storedConfig.providerOptions,
       });
 
-      targetSession = await targetClient.createSession(providerLaunchConfig, launchContext);
+      const opened = await openSwitchTarget({
+        fromProvider: source.fromProvider,
+        toProvider: input.toProvider,
+        adapterOf: (provider) => this.adapterOf(provider),
+        sourceClient: this.clients.get(source.fromProvider),
+        targetClient,
+        fromPersistence: source.fromPersistence,
+        cwd: source.cwd,
+        launchEnv: source.launchEnv,
+        config: providerLaunchConfig,
+        launchContext,
+        logger: this.logger,
+      });
+      targetSession = opened.session;
       await this.requireExternalMcpSupport(targetSession, providerLaunchConfig, launchContext);
       const targetRuntimeInfo = await targetSession.getRuntimeInfo().catch(() => undefined);
       const targetPersistence = normalizePersistenceForConfig(
@@ -3463,6 +3571,7 @@ export class AgentManager {
         fromSessionId: source.fromPersistence?.sessionId ?? null,
         toSessionId: targetPersistence?.sessionId ?? null,
         context: handoff.summary,
+        ...optionalSwitchCause(input.cause),
       };
       const markerSeq = await this.commitProviderSwitchMarker(
         agentId,
@@ -3485,7 +3594,7 @@ export class AgentManager {
         workspaceId: source.workspaceId,
         owner: source.owner,
         background: source.background,
-        launchEnv: source.launchEnv,
+        launchEnv: opened.launchEnv,
         createdAt: source.createdAt,
         updatedAt: new Date(),
         lastUserMessageAt: source.lastUserMessageAt,
@@ -3499,7 +3608,10 @@ export class AgentManager {
 
       const result: SwitchAgentProviderResult = {
         agent: switchedAgent,
-        handoffPrompt: prependHandoffAttachment(input.prompt, handoff.attachment),
+        handoffPrompt: prependHandoffAttachment(
+          input.prompt,
+          opened.summaryAttachment(handoff.attachment),
+        ),
         markerSeq,
         context: handoff.summary,
       };
@@ -5373,6 +5485,7 @@ export class AgentManager {
       limit: 1,
     });
     const markerRow = markerPage.rows.find((r) => r.seqStart === head.activeSegmentStartSeq);
+    if (switchKeptNativeSession(markerRow?.item)) return prompt;
     const fromProvider =
       markerRow?.item.type === "provider_switch" ? markerRow.item.fromProvider : agent.provider;
     const stored = this.registry ? await this.registry.get(agent.id) : null;
@@ -5855,12 +5968,16 @@ export class AgentManager {
     this.applyActiveTurnTerminal(mutableAgent, turnId);
     const terminalError = mutableAgent.lastError;
     const hasReplacementClaim = mutableAgent.pendingTurnClaim === "replacement" && !terminalError;
+    const hasTakeoverClaim = mutableAgent.pendingTurnClaim === "takeover" && !terminalError;
     const hasQueuedFollowUpClaim =
       !hasReplacementClaim &&
+      !hasTakeoverClaim &&
       !terminalError &&
       Boolean(this.queuedFollowUpHook?.hasReadyFollowUp(agent.id));
     if (hasReplacementClaim) {
       mutableAgent.pendingTurnClaim = "replacement";
+    } else if (hasTakeoverClaim) {
+      mutableAgent.pendingTurnClaim = "takeover";
     } else if (hasQueuedFollowUpClaim) {
       mutableAgent.pendingTurnClaim = "queued_follow_up";
     } else {
@@ -7167,11 +7284,35 @@ export class AgentManager {
         options.signal.addEventListener("abort", abortHandler, { once: true });
       }
 
+      // A switch that ends without starting a turn publishes no further state, so the state it
+      // left is read once it settles.
+      let followingSwitch = false;
+      const followSwitch = () => {
+        if (followingSwitch) return;
+        followingSwitch = true;
+        void this.waitForProviderSwitchUnlessAborted(agentId, undefined).then(() => {
+          followingSwitch = false;
+          const settled = this.getAgent(agentId);
+          if (finished || !settled || settled.pendingTurnClaim) return;
+          if (isStartingOrRunning(settled.lifecycle) || this.hasInFlightRun(agentId)) return;
+          currentStatus = terminalStatusOverride ?? settled.lifecycle;
+          finish(null);
+          return;
+        });
+      };
+
       // Bug #3 Fix: Now subscribe with cleanup handlers already in place
       // This prevents race condition if callback fires synchronously with replayState: true
       unsubscribe = this.subscribe(
         (event) => {
           if (event.type === "agent_state") {
+            // A switch registers the replacement session idle before its first turn starts, and
+            // a taken-over failure is idle until its switch begins. Neither ends the wait.
+            if (event.agent.pendingTurnClaim === "takeover") return;
+            if (this.isProviderSwitchUnsettled(agentId)) {
+              followSwitch();
+              return;
+            }
             currentStatus = event.agent.lifecycle;
             const pending = this.peekPendingPermission(event.agent);
             if (pending) {
@@ -8115,39 +8256,88 @@ export class AgentManager {
 
     const flags: StreamEventFlags = { shouldDispatchEvent: true, shouldNotifyWaiters: true };
 
-    event = await this.recordStreamEvent({
+    const offer = await this.resolveFailedTurn({
       agent,
       event,
       options,
       isForegroundEvent,
       eventTurnId,
       terminalDisposition,
-      flags,
     });
+    event = offer.event;
 
-    let wakeQueuedFollowUp = false;
-    if (isTurnTerminalEvent(event)) {
-      wakeQueuedFollowUp = this.finalizeStreamTurn({
+    try {
+      event = await this.recordStreamEvent({
         agent,
         event,
         options,
         isForegroundEvent,
         eventTurnId,
         terminalDisposition,
+        flags,
+        failureNotice: offer.notice,
       });
-    }
-    if (!options?.fromHistory && flags.shouldDispatchEvent) {
-      this.dispatchStream(agent.id, this.withNextTurnPending(agent, event), {
-        timestamp: new Date().toISOString(),
-      });
-    }
-    if (wakeQueuedFollowUp) {
-      this.queuedFollowUpHook?.onForegroundTurnFinalized(agent.id);
-    }
 
-    this.traceHandleStreamEventEnd(agent, event, eventTurnId, flags);
+      let wakeQueuedFollowUp = false;
+      if (isTurnTerminalEvent(event)) {
+        wakeQueuedFollowUp = this.finalizeStreamTurn({
+          agent,
+          event,
+          options,
+          isForegroundEvent,
+          eventTurnId,
+          terminalDisposition,
+        });
+      }
+      if (!options?.fromHistory && flags.shouldDispatchEvent) {
+        this.dispatchStream(
+          agent.id,
+          this.withNextTurnPending(agent, event),
+          { timestamp: new Date().toISOString() },
+          { plugins: !offer.takenOver },
+        );
+      }
+      if (wakeQueuedFollowUp) {
+        this.queuedFollowUpHook?.onForegroundTurnFinalized(agent.id);
+      }
 
-    return flags.shouldNotifyWaiters;
+      this.traceHandleStreamEventEnd(agent, event, eventTurnId, flags);
+
+      return flags.shouldNotifyWaiters;
+    } finally {
+      offer.start();
+    }
+  }
+
+  /**
+   * Offers a live foreground failure to the daemon policy. A taken-over turn ends as one that
+   * another turn replaces, so the agent never reads as failed.
+   */
+  private async resolveFailedTurn(params: Omit<StreamEventDispatch, "flags">): Promise<{
+    event: AgentStreamEvent;
+    takenOver: boolean;
+    notice?: string;
+    start: () => void;
+  }> {
+    const { agent, event, options, isForegroundEvent, eventTurnId, terminalDisposition } = params;
+    const unchanged = { event, takenOver: false, start: () => undefined };
+    if (!isForegroundEvent || options?.fromHistory || terminalDisposition === "stale") {
+      return unchanged;
+    }
+    const verdict = await this.offerFailedTurn(agent, event);
+    if (!verdict) return unchanged;
+    if (verdict.kind === "publish") return { ...unchanged, notice: verdict.notice };
+    agent.pendingTurnClaim = "takeover";
+    return {
+      event: {
+        type: "turn_canceled",
+        provider: event.provider,
+        reason: TAKEN_OVER_TURN_REASON,
+        ...(eventTurnId ? { turnId: eventTurnId } : {}),
+      },
+      takenOver: true,
+      start: verdict.start,
+    };
   }
 
   private withNextTurnPending(
@@ -8369,6 +8559,7 @@ export class AgentManager {
         return this.onStreamTurnFailed({
           agent,
           event,
+          notice: params.failureNotice,
           eventTurnId,
           isForegroundEvent,
           terminalDisposition,
@@ -8481,6 +8672,8 @@ export class AgentManager {
   private async onStreamTurnFailed(params: {
     agent: ActiveManagedAgent;
     event: Extract<AgentStreamEvent, { type: "turn_failed" }>;
+    /** A plain line a daemon policy adds to the failure, e.g. which account frees first. */
+    notice?: string;
     eventTurnId: string | undefined;
     isForegroundEvent: boolean;
     terminalDisposition: ActiveTurnTerminalDisposition;
@@ -8511,7 +8704,7 @@ export class AgentManager {
     await this.appendSystemErrorTimelineMessage(
       agent,
       event.provider,
-      this.formatTurnFailedMessage(event),
+      this.formatTurnFailedMessage(event, params.notice),
       options,
     );
   }
@@ -9013,6 +9206,7 @@ export class AgentManager {
 
   private formatTurnFailedMessage(
     event: Extract<AgentStreamEvent, { type: "turn_failed" }>,
+    notice?: string,
   ): string {
     const base = event.error.trim();
     const parts = [base.length > 0 ? base : "Provider run failed"];
@@ -9023,6 +9217,9 @@ export class AgentManager {
     const diagnostic = event.diagnostic?.trim();
     if (diagnostic && diagnostic !== base) {
       parts.push(diagnostic);
+    }
+    if (notice) {
+      parts.push(notice);
     }
     return parts.join("\n\n");
   }
@@ -9211,6 +9408,7 @@ export class AgentManager {
       retirementCount?: number;
       timestamp?: string;
     },
+    options?: { plugins?: boolean },
   ): void {
     if (event.type === "timeline") {
       event = {
@@ -9231,7 +9429,13 @@ export class AgentManager {
       "agent.manager.dispatch_stream",
     );
     this.dispatch({ type: "agent_stream", agentId, event, ...metadata });
-    if (this.pluginLifecycle && agent && !agent.internal && event.type !== "timeline") {
+    if (
+      this.pluginLifecycle &&
+      options?.plugins !== false &&
+      agent &&
+      !agent.internal &&
+      event.type !== "timeline"
+    ) {
       publishAgentStream(
         this.pluginLifecycle,
         describeHookAgent({ ...agent, title: agent.config.title }),
