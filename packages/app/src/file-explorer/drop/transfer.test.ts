@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  copyDroppedFolder,
   MAX_DROP_FILE_BYTES,
   moveExplorerEntryOnHost,
   moveExplorerFile,
@@ -7,6 +8,7 @@ import {
   writeNewExplorerFile,
   type DroppedFile,
   type ExplorerTransferClient,
+  type FolderCopyStep,
   type HostTransferClient,
 } from "./transfer";
 
@@ -27,6 +29,16 @@ class FakeHost implements ExplorerTransferClient {
   beforeNextWrite: (() => void) | null = null;
   failWrites: string | null = null;
   failDeletesOf: string | null = null;
+  failCreateOf: string | null = null;
+  private readonly directories = new Set<string>();
+
+  seedFolder(path: string): void {
+    this.directories.add(path);
+  }
+
+  folders(): string[] {
+    return Array.from(this.directories).sort();
+  }
 
   seed(path: string, bytes: Uint8Array): void {
     this.version += 1;
@@ -41,12 +53,19 @@ class FakeHost implements ExplorerTransferClient {
     return Array.from(this.files.keys()).sort();
   }
 
-  async createFileEntry(input: { parentPath: string; name: string }) {
+  async createFileEntry(input: { parentPath: string; name: string; kind?: "file" | "directory" }) {
     const path = input.parentPath === "." ? input.name : `${input.parentPath}/${input.name}`;
-    if (this.files.has(path)) {
+    if (path === this.failCreateOf) {
+      return { success: false, path: null, error: "Permission denied" };
+    }
+    if (this.files.has(path) || this.directories.has(path)) {
       return { success: false, path: null, error: `"${input.name}" already exists` };
     }
-    this.seed(path, new Uint8Array());
+    if (input.kind === "directory") {
+      this.directories.add(path);
+    } else {
+      this.seed(path, new Uint8Array());
+    }
     return { success: true, path, error: null };
   }
 
@@ -289,7 +308,11 @@ class FakePlaionHost extends FakeHost implements HostTransferClient {
   failMove: string | null = null;
   failUpload: string | null = null;
 
-  override async createFileEntry(input: { parentPath: string; name: string }) {
+  override async createFileEntry(input: {
+    parentPath: string;
+    name: string;
+    kind?: "file" | "directory";
+  }) {
     this.requests.push("create");
     return super.createFileEntry(input);
   }
@@ -490,5 +513,185 @@ describe("writeDroppedFile", () => {
 
     expect(result).toEqual({ status: "error", error: "Upload size mismatch" });
     expect(host.requests).toEqual(["upload"]);
+  });
+});
+
+describe("copyDroppedFolder", () => {
+  function file(relativePath: string, bytes: Uint8Array): FolderCopyStep {
+    return {
+      relativePath,
+      kind: "file",
+      file: {
+        name: relativePath.slice(relativePath.lastIndexOf("/") + 1),
+        size: bytes.byteLength,
+        mimeType: "",
+        readBytes: async () => bytes,
+      },
+    };
+  }
+
+  function folder(relativePath: string): FolderCopyStep {
+    return { relativePath, kind: "directory" };
+  }
+
+  const large = new Uint8Array(MAX_DROP_FILE_BYTES + 1).fill(9);
+  const photos: FolderCopyStep[] = [
+    folder("photos"),
+    file("photos/.hidden", text("dot")),
+    folder("photos/empty"),
+    folder("photos/raw"),
+    file("photos/raw/one.bin", text("one")),
+    file("photos/two.txt", text("two")),
+  ];
+
+  it("recreates the folder with its nested files, hidden files and empty folders", async () => {
+    const host = new FakePlaionHost();
+    host.seedFolder("assets");
+    const progress: number[] = [];
+
+    const result = await copyDroppedFolder(host, {
+      cwd: CWD,
+      directory: "assets",
+      steps: photos,
+      hostImports: false,
+      onStep: (done) => progress.push(done),
+    });
+
+    expect(result).toEqual({ status: "ok", path: "assets/photos", tooLarge: [] });
+    expect(host.folders()).toEqual([
+      "assets",
+      "assets/photos",
+      "assets/photos/empty",
+      "assets/photos/raw",
+    ]);
+    expect(host.paths()).toEqual([
+      "assets/photos/.hidden",
+      "assets/photos/raw/one.bin",
+      "assets/photos/two.txt",
+    ]);
+    expect(host.read("assets/photos/raw/one.bin")).toEqual(text("one"));
+    expect(progress).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("lands in the workspace root", async () => {
+    const host = new FakePlaionHost();
+
+    const result = await copyDroppedFolder(host, {
+      cwd: CWD,
+      directory: ".",
+      steps: photos,
+      hostImports: false,
+    });
+
+    expect(result).toEqual({ status: "ok", path: "photos", tooLarge: [] });
+    expect(host.read("photos/raw/one.bin")).toEqual(text("one"));
+  });
+
+  it("refuses a folder whose name is taken and changes nothing", async () => {
+    const host = new FakePlaionHost();
+    host.seedFolder("photos");
+    host.seed("photos/mine.txt", text("mine"));
+
+    const result = await copyDroppedFolder(host, {
+      cwd: CWD,
+      directory: ".",
+      steps: photos,
+      hostImports: true,
+    });
+
+    expect(result).toEqual({ status: "refused", error: '"photos" already exists' });
+    expect(host.folders()).toEqual(["photos"]);
+    expect(host.paths()).toEqual(["photos/mine.txt"]);
+    expect(host.requests).toEqual(["create"]);
+  });
+
+  it("refuses a folder whose name is taken by a file", async () => {
+    const host = new FakePlaionHost();
+    host.seed("photos", text("a file"));
+
+    const result = await copyDroppedFolder(host, {
+      cwd: CWD,
+      directory: ".",
+      steps: photos,
+      hostImports: true,
+    });
+
+    expect(result).toEqual({ status: "refused", error: '"photos" already exists' });
+    expect(host.read("photos")).toEqual(text("a file"));
+    expect(host.folders()).toEqual([]);
+  });
+
+  it("sends a file over the limit through the upload when the host imports", async () => {
+    const host = new FakePlaionHost();
+
+    const result = await copyDroppedFolder(host, {
+      cwd: CWD,
+      directory: ".",
+      steps: [folder("clips"), file("clips/video.mp4", large), file("clips/note.txt", text("n"))],
+      hostImports: true,
+    });
+
+    expect(result).toEqual({ status: "ok", path: "clips", tooLarge: [] });
+    expect(host.read("clips/video.mp4")).toEqual(large);
+    expect(host.requests).toEqual(["create", "upload", "import", "create"]);
+  });
+
+  it("skips a file over the limit on a host that cannot import and copies the rest", async () => {
+    const host = new FakePlaionHost();
+
+    const result = await copyDroppedFolder(host, {
+      cwd: CWD,
+      directory: ".",
+      steps: [folder("clips"), file("clips/video.mp4", large), file("clips/note.txt", text("n"))],
+      hostImports: false,
+    });
+
+    expect(result).toEqual({ status: "ok", path: "clips", tooLarge: ["clips/video.mp4"] });
+    expect(host.paths()).toEqual(["clips/note.txt"]);
+  });
+
+  it("stops at a failed step, keeps what was written, and counts what was not copied", async () => {
+    const host = new FakePlaionHost();
+    host.failCreateOf = "photos/raw";
+
+    const result = await copyDroppedFolder(host, {
+      cwd: CWD,
+      directory: ".",
+      steps: photos,
+      hostImports: false,
+    });
+
+    expect(result).toEqual({
+      status: "stopped",
+      path: "photos",
+      tooLarge: [],
+      failedPath: "photos/raw",
+      error: "Permission denied",
+      notCopied: 3,
+    });
+    expect(host.folders()).toEqual(["photos", "photos/empty"]);
+    expect(host.paths()).toEqual(["photos/.hidden"]);
+  });
+
+  it("stops when a file inside fails to write", async () => {
+    const host = new FakePlaionHost();
+    host.failWrites = "Disk full";
+
+    const result = await copyDroppedFolder(host, {
+      cwd: CWD,
+      directory: ".",
+      steps: [folder("docs"), file("docs/a.txt", text("a")), file("docs/b.txt", text("b"))],
+      hostImports: false,
+    });
+
+    expect(result).toMatchObject({
+      status: "stopped",
+      path: "docs",
+      failedPath: "docs/a.txt",
+      error: "Disk full",
+      notCopied: 2,
+    });
+    expect(host.folders()).toEqual(["docs"]);
+    expect(host.paths()).toEqual([]);
   });
 });

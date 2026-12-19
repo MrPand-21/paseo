@@ -695,7 +695,10 @@ export const zhCN: TranslationResources = {
         tooLarge: "“{{name}}”超过了拖放的 {{limit}} 上限。",
         sourceChanged: "“{{name}}”在移动过程中发生了更改，已保留在原处。",
         folderMoveUnsupported: "暂不支持通过拖动移动文件夹。",
-        foldersSkipped: "暂不支持拖入文件夹。已跳过：{{names}}。",
+        tooManyEntries: "拖入的文件和文件夹超过 {{limit}} 个。未复制任何内容。",
+        folderStopped:
+          '复制在"{{name}}"处停止（{{error}}）。未复制：{{total}} 项中的 {{remaining}} 项。',
+        copying: "正在复制 {{done}}/{{total}}",
       },
       empty: {
         noFiles: "没有文件",

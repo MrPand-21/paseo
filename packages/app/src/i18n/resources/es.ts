@@ -701,7 +701,11 @@ export const es: TranslationResources = {
         tooLarge: '"{{name}}" supera el límite de {{limit}} para arrastrar y soltar.',
         sourceChanged: '"{{name}}" cambió durante el traslado y se quedó donde estaba.',
         folderMoveUnsupported: "Todavía no se pueden mover carpetas arrastrándolas.",
-        foldersSkipped: "Todavía no se pueden soltar carpetas aquí. Omitidas: {{names}}.",
+        tooManyEntries:
+          "Hay más de {{limit}} archivos y carpetas en lo que soltaste. No se copió nada.",
+        folderStopped:
+          'La copia se detuvo en "{{name}}" ({{error}}). Sin copiar: {{remaining}} de {{total}}.',
+        copying: "Copiando {{done}} de {{total}}",
       },
       empty: {
         noFiles: "Sin archivos",

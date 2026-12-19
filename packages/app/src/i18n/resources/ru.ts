@@ -703,7 +703,10 @@ export const ru: TranslationResources = {
         tooLarge: "«{{name}}» превышает лимит {{limit}} для перетаскивания.",
         sourceChanged: "«{{name}}» изменился во время перемещения и остался на месте.",
         folderMoveUnsupported: "Папки пока нельзя перемещать перетаскиванием.",
-        foldersSkipped: "Папки пока нельзя перетаскивать сюда. Пропущено: {{names}}.",
+        tooManyEntries: "Здесь больше {{limit}} файлов и папок. Ничего не скопировано.",
+        folderStopped:
+          'Копирование остановлено на "{{name}}" ({{error}}). Не скопировано: {{remaining}} из {{total}}.',
+        copying: "Копирование: {{done}} из {{total}}",
       },
       empty: {
         noFiles: "Нет файлов",

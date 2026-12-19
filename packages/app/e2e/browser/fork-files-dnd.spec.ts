@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
@@ -128,6 +129,31 @@ async function dropFromOutside(page: Page, target: Locator, files: OutsideFile[]
   await expect(dropHighlight(page)).toBeVisible();
   await target.dispatchEvent("drop", { dataTransfer });
   await expect(dropHighlight(page)).toHaveCount(0);
+}
+
+/**
+ * Drops real paths from disk at the middle of `target`, the way the operating system's file
+ * manager does. A `DataTransfer` built in the page cannot hold a folder, so this goes through the
+ * browser's own drag input, which gives the page genuine directory entries.
+ */
+async function dropPathsFromDisk(page: Page, target: Locator, paths: string[]): Promise<void> {
+  const box = await target.boundingBox();
+  if (!box) {
+    throw new Error("The drop target is not on screen");
+  }
+  const session = await page.context().newCDPSession(page);
+  const drag = {
+    x: Math.round(box.x + box.width / 2),
+    y: Math.round(box.y + box.height / 2),
+    // 1 is the copy operation.
+    data: { items: [], files: paths, dragOperationsMask: 1 },
+  };
+  await session.send("Input.dispatchDragEvent", { type: "dragEnter", ...drag });
+  await session.send("Input.dispatchDragEvent", { type: "dragOver", ...drag });
+  await expect(dropHighlight(page)).toBeVisible();
+  await session.send("Input.dispatchDragEvent", { type: "drop", ...drag });
+  await expect(dropHighlight(page)).toHaveCount(0);
+  await session.detach();
 }
 
 function textBytes(value: string): number[] {
@@ -264,6 +290,94 @@ test("a file over 1 MiB dropped from outside lands intact", async ({ page }) => 
     await expect(toast(page)).toHaveText('"huge.bin" already exists');
     expect(sha256(await readFile(onDisk("src/huge.bin")))).toBe(sha256(expected));
   });
+});
+
+test("a folder dropped from outside lands with everything inside it", async ({
+  page,
+}, testInfo) => {
+  const gate = await installDaemonWebSocketGate(page);
+  const outside = await mkdtemp(path.join(tmpdir(), "fork-files-folder-drop-"));
+  const large = patternBytes(LARGE_FILE_BYTES);
+  const manyNames = Array.from(
+    { length: 130 },
+    (_, index) => `item-${String(index).padStart(3, "0")}.txt`,
+  );
+  try {
+    await mkdir(path.join(outside, "album/raw/deeper"), { recursive: true });
+    await mkdir(path.join(outside, "album/empty"));
+    await mkdir(path.join(outside, "album/many"));
+    await writeFile(path.join(outside, "album/cover.txt"), "cover\n");
+    await writeFile(path.join(outside, "album/.hidden"), "dot\n");
+    await writeFile(path.join(outside, "album/raw/deeper/one.bin"), Buffer.from([0, 255, 7, 128]));
+    await writeFile(path.join(outside, "album/raw/huge.bin"), large);
+    await Promise.all(
+      manyNames.map((name) => writeFile(path.join(outside, "album/many", name), `${name}\n`)),
+    );
+    await mkdir(path.join(outside, "docs"));
+    await writeFile(path.join(outside, "docs/replacement.md"), "replacement\n");
+    await openTree(page);
+
+    await test.step("onto a folder: the tree shows it, opened", async () => {
+      await dropPathsFromDisk(page, treeRow(page, "src"), [path.join(outside, "album")]);
+      await expect(page.getByTestId("file-tree-drop-progress")).toHaveText(/^Copying \d+ of 139$/);
+      await page.screenshot({ path: testInfo.outputPath("fork-files-folder-drop-progress.png") });
+      await expect(treeRow(page, "cover.txt")).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId("file-tree-drop-progress")).toHaveCount(0);
+      await expect(treeRowNames(page)).toHaveText([
+        "docs",
+        "src",
+        "album",
+        "empty",
+        "many",
+        "raw",
+        "cover.txt",
+        "nested",
+        "total.ts",
+        "package.json",
+        "README.md",
+      ]);
+      await expect(toast(page)).toHaveCount(0);
+    });
+
+    await test.step("every file and folder is on disk, byte for byte", async () => {
+      expect(await readFile(onDisk("src/album/cover.txt"), "utf8")).toBe("cover\n");
+      expect(await readFile(onDisk("src/album/.hidden"), "utf8")).toBe("dot\n");
+      expect(Array.from(await readFile(onDisk("src/album/raw/deeper/one.bin")))).toEqual([
+        0, 255, 7, 128,
+      ]);
+      expect(await readdir(onDisk("src/album/empty"))).toEqual([]);
+      expect((await readdir(onDisk("src/album/many"))).sort()).toEqual(manyNames);
+      expect(await readFile(onDisk("src/album/many/item-129.txt"), "utf8")).toBe("item-129.txt\n");
+      expect(sha256(await readFile(onDisk("src/album/raw/huge.bin")))).toBe(sha256(large));
+    });
+
+    await test.step("folders were created one by one, and the large file was uploaded", async () => {
+      const created = gate.getClientRequests("fs.entry.create.request");
+      for (const [parentPath, name] of [
+        ["src", "album"],
+        ["src/album", "empty"],
+        ["src/album", "many"],
+        ["src/album", "raw"],
+        ["src/album/raw", "deeper"],
+      ]) {
+        expect(created).toContainEqual(
+          expect.objectContaining({ kind: "directory", parentPath, name }),
+        );
+      }
+      expect(gate.getClientRequestCount("file.upload.request")).toBe(1);
+      expect(gate.getClientRequestCount("plaion.fs.entry.import.request")).toBe(1);
+    });
+
+    await test.step("a folder whose name is taken is refused and nothing is merged", async () => {
+      await dropPathsFromDisk(page, page.getByTestId("files-empty-area"), [
+        path.join(outside, "docs"),
+      ]);
+      await expect(toast(page)).toHaveText('"docs" already exists');
+      expect((await readdir(onDisk("docs"))).sort()).toEqual(["README.md", "guide.md"]);
+    });
+  } finally {
+    await rm(outside, { recursive: true, force: true });
+  }
 });
 
 test("a file over 1 MiB moves, and keeps its permissions", async ({ page }) => {

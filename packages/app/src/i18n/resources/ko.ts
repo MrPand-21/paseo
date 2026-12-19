@@ -696,7 +696,11 @@ export const ko: TranslationResources = {
         tooLarge: '"{{name}}"이(가) 드래그 앤 드롭 한도 {{limit}}를 초과합니다.',
         sourceChanged: '"{{name}}"이(가) 이동 중에 변경되어 원래 위치에 그대로 두었습니다.',
         folderMoveUnsupported: "폴더는 아직 드래그로 이동할 수 없습니다.",
-        foldersSkipped: "폴더는 아직 여기에 놓을 수 없습니다. 건너뜀: {{names}}",
+        tooManyEntries:
+          "놓은 항목에 파일과 폴더가 {{limit}}개를 넘습니다. 아무것도 복사되지 않았습니다.",
+        folderStopped:
+          '"{{name}}"에서 복사가 중단되었습니다 ({{error}}). 복사되지 않음: {{total}}개 중 {{remaining}}개',
+        copying: "{{total}}개 중 {{done}}개 복사 중",
       },
       empty: {
         noFiles: "파일 없음",

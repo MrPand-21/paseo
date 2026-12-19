@@ -1,4 +1,5 @@
 import { parentExplorerPath } from "@/utils/explorer-paths";
+import { joinExplorerPath } from "./plan";
 
 /** The host refuses to write a file larger than this (`MAX_EDITABLE_FILE_BYTES` in the daemon). */
 export const MAX_DROP_FILE_BYTES = 1024 * 1024;
@@ -265,4 +266,97 @@ export async function writeDroppedFile(
   } catch (cause) {
     return { status: "error", error: errorMessage(cause) };
   }
+}
+
+/** One file or folder of a dropped folder. `relativePath` is from the folder the drop landed on. */
+export type FolderCopyStep =
+  | { relativePath: string; kind: "directory" }
+  | { relativePath: string; kind: "file"; file: DroppedFile };
+
+export type FolderCopyResult =
+  /** The folder's own name was refused, so nothing was created. */
+  | { status: "refused"; error: string | null }
+  /** `tooLarge` are the files the host cannot take; everything else was copied. */
+  | { status: "ok"; path: string; tooLarge: string[] }
+  /**
+   * A step failed and the copy stopped there. What was written before it stays. `notCopied` counts
+   * the failed step and every step after it.
+   */
+  | {
+      status: "stopped";
+      path: string;
+      tooLarge: string[];
+      failedPath: string;
+      error: string | null;
+      notCopied: number;
+    };
+
+/**
+ * Recreates a dropped folder under `directory`. `steps` come parent first, with the folder itself
+ * as the first one. The host creates every entry exclusively, so a folder whose name is taken is
+ * refused at the first step and nothing is merged or overwritten.
+ */
+export async function copyDroppedFolder(
+  client: ExplorerTransferClient &
+    Pick<HostTransferClient, "uploadFile" | "importPlaionUploadedFile">,
+  input: {
+    cwd: string;
+    directory: string;
+    steps: readonly FolderCopyStep[];
+    hostImports: boolean;
+    onStep?: (done: number) => void;
+  },
+): Promise<FolderCopyResult> {
+  const { cwd, directory, steps, hostImports, onStep } = input;
+  const tooLarge: string[] = [];
+  let rootPath: string | null = null;
+  for (const [index, step] of steps.entries()) {
+    const parent = parentExplorerPath(step.relativePath);
+    const parentPath = parent === "." ? directory : joinExplorerPath(directory, parent);
+    let result: ExplorerTransferResult;
+    if (step.kind === "file") {
+      result = await writeDroppedFile(client, {
+        cwd,
+        directory: parentPath,
+        file: step.file,
+        hostImports,
+      });
+    } else {
+      try {
+        result = hostResult(
+          await client.createFileEntry({
+            cwd,
+            parentPath,
+            name: fileName(step.relativePath),
+            kind: "directory",
+          }),
+        );
+      } catch (cause) {
+        result = { status: "error", error: errorMessage(cause) };
+      }
+    }
+    if (result.status === "too-large") {
+      tooLarge.push(step.relativePath);
+    } else if (result.status !== "ok") {
+      const error = result.status === "error" ? result.error : null;
+      if (rootPath === null) {
+        return { status: "refused", error };
+      }
+      return {
+        status: "stopped",
+        path: rootPath,
+        tooLarge,
+        failedPath: step.relativePath,
+        error,
+        notCopied: steps.length - index,
+      };
+    } else {
+      rootPath ??= result.path;
+    }
+    onStep?.(index + 1);
+  }
+  if (rootPath === null) {
+    return { status: "refused", error: null };
+  }
+  return { status: "ok", path: rootPath, tooLarge };
 }

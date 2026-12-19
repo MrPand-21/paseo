@@ -701,7 +701,11 @@ export const ja: TranslationResources = {
         tooLarge: "「{{name}}」はドラッグ＆ドロップの上限 {{limit}} を超えています。",
         sourceChanged: "「{{name}}」は移動中に変更されたため、元の場所に残しました。",
         folderMoveUnsupported: "フォルダーのドラッグ移動にはまだ対応していません。",
-        foldersSkipped: "フォルダーのドロップにはまだ対応していません。スキップ: {{names}}",
+        tooManyEntries:
+          "ドロップした項目のファイルとフォルダーが {{limit}} 個を超えています。何もコピーされませんでした。",
+        folderStopped:
+          '"{{name}}" でコピーを中止しました ({{error}})。未コピー: {{total}} 個中 {{remaining}} 個',
+        copying: "{{total}} 個中 {{done}} 個をコピー中",
       },
       empty: {
         noFiles: "ファイルなし",

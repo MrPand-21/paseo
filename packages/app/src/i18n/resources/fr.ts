@@ -701,7 +701,11 @@ export const fr: TranslationResources = {
         tooLarge: "« {{name}} » dépasse la limite de {{limit}} du glisser-déposer.",
         sourceChanged: "« {{name}} » a changé pendant le déplacement et est resté à sa place.",
         folderMoveUnsupported: "Les dossiers ne peuvent pas encore être déplacés par glissement.",
-        foldersSkipped: "Les dossiers ne peuvent pas encore être déposés ici. Ignorés : {{names}}.",
+        tooManyEntries:
+          "Ce dépôt contient plus de {{limit}} fichiers et dossiers. Rien n'a été copié.",
+        folderStopped:
+          'La copie s\'est arrêtée à "{{name}}" ({{error}}). Non copiés : {{remaining}} sur {{total}}.',
+        copying: "Copie de {{done}} sur {{total}}",
       },
       empty: {
         noFiles: "Aucun fichier",

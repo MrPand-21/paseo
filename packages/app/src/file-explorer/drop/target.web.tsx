@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { View as NativeView } from "react-native";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
@@ -13,6 +13,7 @@ import { useSessionStore } from "@/stores/session-store";
 import { collectAllTabs, useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { parentExplorerPath } from "@/utils/explorer-paths";
 import { useWorkspaceScreenModel } from "@/workspace/context";
+import { droppedFileOf, MAX_DROP_ENTRIES, planFolderDrop, readDroppedTree } from "./folder";
 import {
   dropDirectoryForRow,
   dropHighlightRowRange,
@@ -21,11 +22,13 @@ import {
   type DraggedTreeEntry,
 } from "./plan";
 import {
+  copyDroppedFolder,
   MAX_DROP_FILE_BYTES,
   moveExplorerEntryOnHost,
   moveExplorerFile,
   writeDroppedFile,
   type ExplorerTransferResult,
+  type FolderCopyResult,
 } from "./transfer";
 import type { FileTreeDropRow, FileTreeDropTargetProps } from "./target.types";
 
@@ -43,9 +46,14 @@ interface HighlightRect {
 
 type TransferFailure = Exclude<ExplorerTransferResult, { status: "ok" }>;
 
-interface DroppedFiles {
+interface DroppedItems {
   files: File[];
-  folderNames: string[];
+  folders: FileSystemEntry[];
+}
+
+interface CopyProgress {
+  done: number;
+  total: number;
 }
 
 function rowAt(target: EventTarget | null): { element: HTMLElement; index: number } | null {
@@ -70,25 +78,27 @@ function pathOfRow(row: FileTreeDropRow): string | null {
 }
 
 /** Must run inside the drop event: the transfer's items are gone once the handler returns. */
-function readDroppedFiles(transfer: DataTransfer): DroppedFiles {
+function readDroppedItems(transfer: DataTransfer): DroppedItems {
   const files: File[] = [];
-  const folderNames: string[] = [];
+  const folders: FileSystemEntry[] = [];
   for (const item of Array.from(transfer.items)) {
     if (item.kind !== "file") {
       continue;
     }
+    const entry = item.webkitGetAsEntry();
     const file = item.getAsFile();
-    if (item.webkitGetAsEntry()?.isDirectory) {
-      folderNames.push(file?.name ?? "");
+    if (entry?.isDirectory) {
+      folders.push(entry);
     } else if (file) {
       files.push(file);
     }
   }
-  return { files, folderNames };
+  return { files, folders };
 }
 
 /**
- * Makes the Files tree a drop target. A row dragged onto a folder moves there; files dragged in
+ * Makes the Files tree a drop target. A row dragged onto a folder moves there; files
+ * and folders dragged in
  * from outside the app are copied into the folder they land on. A drop on a file goes to the
  * folder the file is in, and a drop on the empty area goes to the workspace root.
  *
@@ -130,6 +140,7 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
     setLayer(node as unknown as HTMLElement | null);
   }, []);
   const [highlight, setHighlight] = useState<HighlightRect | null>(null);
+  const [progress, setProgress] = useState<CopyProgress | null>(null);
   const rowPaths = useMemo(() => rows.map(pathOfRow), [rows]);
 
   const describeFailure = (name: string, result: TransferFailure): string => {
@@ -187,37 +198,83 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
     void refreshFilterResults();
   };
 
-  const copyDroppedFiles = async (dropped: DroppedFiles, directory: string) => {
+  const describeFolderCopy = (result: FolderCopyResult, stepCount: number): string[] => {
+    const createFailed = t("workspace.fileExplorer.errors.createFailed");
+    if (result.status === "refused") {
+      return [result.error ?? createFailed];
+    }
+    const messages = result.tooLarge.map((name) => describeFailure(name, { status: "too-large" }));
+    if (result.status === "stopped") {
+      messages.push(
+        t("workspace.fileExplorer.drop.folderStopped", {
+          name: result.failedPath,
+          error: result.error ?? createFailed,
+          remaining: result.notCopied,
+          total: stepCount,
+        }),
+      );
+    }
+    return messages;
+  };
+
+  const copyDroppedItems = async (dropped: DroppedItems, directory: string) => {
     if (!client) {
       return;
     }
-    const failures: string[] = [];
-    if (dropped.folderNames.length > 0) {
-      failures.push(
-        t("workspace.fileExplorer.drop.foldersSkipped", { names: dropped.folderNames.join(", ") }),
-      );
+    const tree = await readDroppedTree(dropped.folders, MAX_DROP_ENTRIES - dropped.files.length);
+    if (tree.status === "too-many" || dropped.files.length > MAX_DROP_ENTRIES) {
+      toast.error(t("workspace.fileExplorer.drop.tooManyEntries", { limit: MAX_DROP_ENTRIES }));
+      return;
     }
+    const total = dropped.files.length + tree.entryCount;
+    let done = 0;
+    const report = tree.entryCount > 0 ? setProgress : () => {};
+    report({ done, total });
+    const failures: string[] = [];
     let firstCopiedPath: string | null = null;
     for (const file of dropped.files) {
       const result = await writeDroppedFile(client, {
         cwd: workspaceRoot,
         directory,
         hostImports,
-        file: {
-          name: file.name,
-          size: file.size,
-          mimeType: file.type,
-          readBytes: async () => new Uint8Array(await file.arrayBuffer()),
-        },
+        file: droppedFileOf(file),
       });
       if (result.status === "ok") {
         firstCopiedPath ??= result.path;
       } else {
         failures.push(describeFailure(file.name, result));
       }
+      done += 1;
+      report({ done, total });
     }
+    const copiedFolders: string[] = [];
+    for (const node of tree.nodes) {
+      if (node.kind !== "directory") {
+        continue;
+      }
+      const steps = planFolderDrop(node);
+      const before = done;
+      const result = await copyDroppedFolder(client, {
+        cwd: workspaceRoot,
+        directory,
+        steps,
+        hostImports,
+        onStep: (stepsDone) => report({ done: before + stepsDone, total }),
+      });
+      done = before + steps.length;
+      failures.push(...describeFolderCopy(result, steps.length));
+      if (result.status !== "refused") {
+        copiedFolders.push(result.path);
+      }
+    }
+    setProgress(null);
     if (firstCopiedPath) {
       await revealEntry(firstCopiedPath);
+    }
+    for (const [index, path] of copiedFolders.entries()) {
+      await revealDirectory(path, { select: index === 0 && !firstCopiedPath });
+    }
+    if (firstCopiedPath || copiedFolders.length > 0) {
       void refreshFilterResults();
     }
     if (failures.length > 0) {
@@ -233,7 +290,7 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
     rowPaths,
     hostMoves,
     moveEntry,
-    copyDroppedFiles,
+    copyDroppedItems,
     revealDirectory,
     isCollapsed,
     toast,
@@ -395,8 +452,8 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
           : null;
       let work: Promise<void>;
       if (!drop.internal) {
-        work = latest.current.copyDroppedFiles(
-          readDroppedFiles(event.dataTransfer),
+        work = latest.current.copyDroppedItems(
+          readDroppedItems(event.dataTransfer),
           drop.directory,
         );
       } else if (entry && plan?.kind === "move") {
@@ -414,6 +471,7 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
         })
         .finally(() => {
           busy = false;
+          setProgress(null);
         });
     }
 
@@ -451,6 +509,16 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
           <View style={styles.highlightFill} />
         </View>
       ) : null}
+      {progress ? (
+        <View style={styles.progress} testID="file-tree-drop-progress">
+          <Text style={styles.progressText} numberOfLines={1}>
+            {t("workspace.fileExplorer.drop.copying", {
+              done: progress.done,
+              total: progress.total,
+            })}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -474,5 +542,21 @@ const styles = StyleSheet.create((theme) => ({
     ...StyleSheet.absoluteFill,
     backgroundColor: theme.colors.accent,
     opacity: 0.12,
+  },
+  progress: {
+    position: "absolute",
+    left: theme.spacing[2],
+    right: theme.spacing[2],
+    bottom: theme.spacing[2],
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[2],
+    borderRadius: theme.borderRadius.base,
+    borderWidth: theme.borderWidth[1],
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface2,
+  },
+  progressText: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.foregroundMuted,
   },
 }));

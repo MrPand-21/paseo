@@ -694,7 +694,10 @@ export const en = {
         tooLarge: '"{{name}}" is over the {{limit}} limit for drag and drop.',
         sourceChanged: '"{{name}}" changed during the move and was left where it was.',
         folderMoveUnsupported: "Folders can't be moved by dragging yet.",
-        foldersSkipped: "Folders can't be dropped in yet. Skipped: {{names}}.",
+        tooManyEntries: "This drop has more than {{limit}} files and folders. Nothing was copied.",
+        folderStopped:
+          'Copying stopped at "{{name}}" ({{error}}). Not copied: {{remaining}} of {{total}}.',
+        copying: "Copying {{done}} of {{total}}",
       },
       empty: {
         noFiles: "No files",

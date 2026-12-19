@@ -700,7 +700,11 @@ export const ptBR: TranslationResources = {
         tooLarge: '"{{name}}" passa do limite de {{limit}} para arrastar e soltar.',
         sourceChanged: '"{{name}}" mudou durante a movimentação e ficou onde estava.',
         folderMoveUnsupported: "Ainda não é possível mover pastas arrastando.",
-        foldersSkipped: "Ainda não é possível soltar pastas aqui. Ignoradas: {{names}}.",
+        tooManyEntries:
+          "Há mais de {{limit}} arquivos e pastas no que você soltou. Nada foi copiado.",
+        folderStopped:
+          'A cópia parou em "{{name}}" ({{error}}). Não copiados: {{remaining}} de {{total}}.',
+        copying: "Copiando {{done}} de {{total}}",
       },
       empty: {
         noFiles: "Nenhum arquivo",

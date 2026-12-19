@@ -703,7 +703,10 @@ export const ar: TranslationResources = {
         tooLarge: 'يتجاوز "{{name}}" حد السحب والإفلات البالغ {{limit}}.',
         sourceChanged: 'تغيّر "{{name}}" أثناء النقل فبقي في مكانه.',
         folderMoveUnsupported: "لا يمكن نقل المجلدات بالسحب حتى الآن.",
-        foldersSkipped: "لا يمكن إفلات المجلدات هنا حتى الآن. تم تخطي: {{names}}.",
+        tooManyEntries: "يحتوي ما أفلتّه على أكثر من {{limit}} ملف ومجلد. لم يُنسخ شيء.",
+        folderStopped:
+          'توقف النسخ عند "{{name}}" ({{error}}). لم يُنسخ: {{remaining}} من {{total}}.',
+        copying: "جارٍ نسخ {{done}} من {{total}}",
       },
       empty: {
         noFiles: "لا توجد ملفات",
