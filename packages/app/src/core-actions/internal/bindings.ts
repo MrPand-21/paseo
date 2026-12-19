@@ -650,4 +650,18 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     repeat: false,
     when: { commandCenter: false, focusScope: "other" },
   },
+  {
+    id: "quote-add-to-chat-cmd-shift-l-mac",
+    actionId: "paseo/quote.add-to-chat",
+    combo: "Cmd+Shift+L",
+    repeat: false,
+    when: { mac: true, commandCenter: false, terminal: false },
+  },
+  {
+    id: "quote-add-to-chat-ctrl-shift-l-non-mac",
+    actionId: "paseo/quote.add-to-chat",
+    combo: "Ctrl+Shift+L",
+    repeat: false,
+    when: { mac: false, commandCenter: false, terminal: false },
+  },
 ];

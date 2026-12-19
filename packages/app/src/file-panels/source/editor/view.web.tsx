@@ -167,7 +167,7 @@ export function FileEditorView({
   }, [onVimModeChange, vimEnabled]);
 
   return (
-    <EditorQuoteMenu editor={viewRef} path={filename}>
+    <EditorQuoteMenu editor={viewRef} path={filename} editable>
       <div style={FRAME_STYLE}>
         <div
           ref={hostRef}

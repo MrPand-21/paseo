@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 const ADD_TO_CHAT_ATTRIBUTE = "data-add-to-chat";
 
@@ -10,17 +11,25 @@ export interface SelectionRect {
 }
 
 /**
- * What a surface offers once the user has finished selecting: `read` returns it from the surface's
- * own selection, or null when there is nothing to quote. The offer appears when a pointer or key
- * is released, so it never trails a drag, and goes on a new press, a scroll, or Escape.
+ * What a surface offers for its selection: `read` returns it from the surface's own selection, or
+ * null when there is nothing to quote.
+ *
+ * `offer` is for the button beside the selection. It appears when the primary pointer or a key is
+ * released, so it never trails a drag, and goes on a new press, a scroll, Escape, or a right-click.
+ *
+ * `menuOffer` is for the right-click menu. It is read when the right-click lands, before React
+ * hears of it, because the right-click itself can change the selection (macOS selects the word
+ * under the pointer) and no release precedes the menu.
  */
 export function useSelectionOffer<T>(read: () => T | null): {
   offer: T | null;
+  menuOffer: T | null;
   dismiss: () => void;
 } {
   const readRef = useRef(read);
   readRef.current = read;
   const [offer, setOffer] = useState<T | null>(null);
+  const [menuOffer, setMenuOffer] = useState<T | null>(null);
   const dismiss = useCallback(() => setOffer(null), []);
 
   useEffect(() => {
@@ -39,6 +48,9 @@ export function useSelectionOffer<T>(read: () => T | null): {
     const onPointerDown = (event: PointerEvent) => {
       if (event.button === 0 && !onButton(event)) hide();
     };
+    const onPointerUp = (event: PointerEvent) => {
+      if (event.button === 0 && !onButton(event)) show();
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") hide();
     };
@@ -48,26 +60,35 @@ export function useSelectionOffer<T>(read: () => T | null): {
     const onSelectionChange = () => {
       if (window.getSelection()?.isCollapsed) hide();
     };
+    const onContextMenu = () => {
+      cancelAnimationFrame(frame);
+      flushSync(() => {
+        setMenuOffer(readRef.current());
+        setOffer(null);
+      });
+    };
     document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("pointerup", show, true);
+    document.addEventListener("pointerup", onPointerUp, true);
     document.addEventListener("keyup", onKeyUp, true);
     document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("contextmenu", onContextMenu, true);
     document.addEventListener("selectionchange", onSelectionChange);
     window.addEventListener("scroll", hide, { capture: true, passive: true });
     window.addEventListener("blur", hide);
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("pointerup", show, true);
+      document.removeEventListener("pointerup", onPointerUp, true);
       document.removeEventListener("keyup", onKeyUp, true);
       document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("contextmenu", onContextMenu, true);
       document.removeEventListener("selectionchange", onSelectionChange);
       window.removeEventListener("scroll", hide, true);
       window.removeEventListener("blur", hide);
     };
   }, []);
 
-  return { offer, dismiss };
+  return { offer, menuOffer, dismiss };
 }
 
 /** The line the selection ends on, in viewport coordinates. */

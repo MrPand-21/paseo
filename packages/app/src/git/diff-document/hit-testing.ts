@@ -147,14 +147,18 @@ export function selectedSourceText(model: DiffDocumentModel, selection: DiffSele
     .join("\n");
 }
 
+const DIFF_MARKS: Partial<Record<DiffCell["type"], string>> = { add: "+", remove: "-", context: " " };
+
 /**
  * The selection as a quote of one file: the file the selection starts in, its text, and the lines
- * it covers. Lines are the new file's; a selection of only removed lines gives the old file's.
+ * it covers. Lines are the new file's; a selection of only removed lines gives the old file's. A
+ * selection that mixes removed lines with others is not text of either file, so it is quoted as a
+ * diff, each line marked.
  */
 export function selectedSourceQuote(
   model: DiffDocumentModel,
   selection: DiffSelection,
-): { path: string; text: string; startLine?: number; endLine?: number } | null {
+): { path: string; text: string; startLine?: number; endLine?: number; language?: string } | null {
   const ranges = selectedCellRanges(model, selection);
   const path = ranges[0] ? model.rows[ranges[0].rowIndex]?.path : undefined;
   if (!path) return null;
@@ -164,13 +168,20 @@ export function selectedSourceQuote(
   );
   if (inFile.length === 0) return null;
   const current = inFile.filter(({ cell }) => cell.type !== "remove");
+  const mixed = current.length > 0 && current.length < inFile.length;
   const lines = (current.length > 0 ? current : inFile)
     .map(({ cell }) => cell.lineNumber)
     .filter((line): line is number => line !== null);
   return {
     path,
-    text: inFile.map(({ cell, start, end }) => cell.content.slice(start, end)).join("\n"),
+    text: inFile
+      .map(
+        ({ cell, start, end }) =>
+          `${mixed ? (DIFF_MARKS[cell.type] ?? "") : ""}${cell.content.slice(start, end)}`,
+      )
+      .join("\n"),
     ...(lines.length > 0 ? { startLine: Math.min(...lines), endLine: Math.max(...lines) } : {}),
+    ...(mixed ? { language: "diff" } : {}),
   };
 }
 

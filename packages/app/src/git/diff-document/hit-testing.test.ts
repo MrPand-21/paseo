@@ -7,6 +7,7 @@ import {
   orderedSelection,
   selectAllSource,
   selectCellSource,
+  selectedSourceQuote,
   selectedSourceText,
 } from "./hit-testing";
 import { buildDiffDocumentModel } from "./model";
@@ -239,6 +240,64 @@ describe("diff hit testing", () => {
     expect(selectedSourceText(model, selectAllSource(model, position(model, header!, 0))!)).toBe(
       "@@ -1,2 +1,0 @@\nold-one\nold-two",
     );
+  });
+
+  it("quotes added lines with the new file's line numbers and without the hunk header", () => {
+    const model = buildModel("first", { wrapLines: false });
+
+    expect(selectedSourceQuote(model, selectAllSource(model)!)).toEqual({
+      path: "src/a.ts",
+      text: "first\ntail",
+      startLine: 1,
+      endLine: 2,
+    });
+  });
+
+  it("quotes part of one line with that line's number", () => {
+    const model = buildModel("first", { wrapLines: false });
+    const tail = model.rows
+      .filter((row) => row.kind === "line")
+      .flatMap((row) => row.cells)
+      .find((cell) => cell?.content === "tail")!;
+
+    expect(
+      selectedSourceQuote(model, {
+        anchor: position(model, tail, 1),
+        focus: position(model, tail, 3),
+      }),
+    ).toEqual({ path: "src/a.ts", text: "ai", startLine: 2, endLine: 2 });
+  });
+
+  it("quotes removed lines alone with the old file's line numbers", () => {
+    const model = buildModel("unused", { files: [deletedSplitFile()] });
+
+    expect(selectedSourceQuote(model, selectAllSource(model)!)).toEqual({
+      path: "src/deleted.ts",
+      text: "old-one\nold-two",
+      startLine: 1,
+      endLine: 2,
+    });
+  });
+
+  it("quotes removed and added lines together as a diff at the new file's lines", () => {
+    const model = buildModel("unused", { files: [splitFile()] });
+
+    expect(selectedSourceQuote(model, selectAllSource(model)!)).toEqual({
+      path: "src/split.ts",
+      text: "-old-one\n-old-two\n+new-one\n+new-two",
+      startLine: 1,
+      endLine: 2,
+      language: "diff",
+    });
+  });
+
+  it("quotes only the file the selection starts in", () => {
+    const model = buildModel("first", { files: [splitFile(), deletedSplitFile()] });
+
+    expect(selectedSourceQuote(model, selectAllSource(model)!)).toMatchObject({
+      path: "src/split.ts",
+      text: "-old-one\n-old-two\n+new-one\n+new-two",
+    });
   });
 });
 

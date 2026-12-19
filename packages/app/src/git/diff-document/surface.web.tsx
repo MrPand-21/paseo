@@ -9,10 +9,12 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { useActionHandler } from "@/actions";
 import { createQuote } from "@/attachments/quote";
 import { useToast } from "@/contexts/toast-context";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { AddToChatButton } from "@/quote-selection/add-to-chat-button";
+import { ADD_TO_CHAT_ACTION } from "@/quote-selection/selection-menu";
 import { useAddCodeQuote } from "@/quote-selection/use-add-quote";
 import { useSelectionOffer } from "@/quote-selection/use-selection-button";
 import { InlineReviewAddButton, InlineReviewThread } from "@/review";
@@ -925,14 +927,26 @@ export function DiffSurface(props: DiffSurfaceProps) {
     const top = box.top + last.y - scrollTopRef.current;
     return { quote, rect: { left: right, right, top, bottom: top + last.height } };
   }, [addCodeQuote]);
-  const { offer: quoteOffer, dismiss: dismissQuoteOffer } = useSelectionOffer(readQuote);
+  // The diff keeps its selection when the focus moves on, so the button is offered only while the
+  // diff holds the focus. The menu's own item works from the selection alone.
+  const readFocusedQuote = useCallback(
+    () => (scrollRef.current?.contains(document.activeElement) ? readQuote() : null),
+    [readQuote],
+  );
+  const { offer: quoteOffer, dismiss: dismissQuoteOffer } = useSelectionOffer(readFocusedQuote);
   const addSelectionToChat = useCallback(() => {
     const current = readQuote();
-    if (!current) return;
+    if (!current) return false;
     addCodeQuote?.(current.quote);
     setSelection(null);
     dismissQuoteOffer();
+    return true;
   }, [addCodeQuote, dismissQuoteOffer, readQuote, setSelection]);
+  useActionHandler(
+    ADD_TO_CHAT_ACTION,
+    () => (addSelectionToChat() ? undefined : { handled: false }),
+    { enabled: () => readFocusedQuote() !== null },
+  );
   const selectAll = useCallback(() => {
     const currentModel = modelRef.current;
     if (currentModel) {

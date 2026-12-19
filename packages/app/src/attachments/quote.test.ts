@@ -4,8 +4,10 @@ import {
   appendQuote,
   createQuote,
   formatQuoteForAgent,
+  getQuoteListDetail,
   getQuotePreview,
   getQuoteSourceLabel,
+  getSentQuoteSource,
   QUOTE_MAX_CHARS,
   quoteToAgentAttachment,
 } from "./quote";
@@ -62,6 +64,13 @@ describe("quote labels", () => {
     expect(getQuoteSourceLabel(code, "Reply")).toBe("src/app.ts:12-18");
     expect(getQuoteSourceLabel({ ...code, endLine: 12 }, "Reply")).toBe("src/app.ts:12");
     expect(getQuoteSourceLabel({ source: "reply", text: "hi" }, "Reply")).toBe("Reply");
+  });
+
+  it("lists the source alone when the first line is the whole quote", () => {
+    expect(getQuoteListDetail(code, "Reply")).toBe("src/app.ts:12-18");
+    expect(getQuoteListDetail({ source: "reply", text: "one\ntwo" }, "Reply")).toBe(
+      "Reply\none\ntwo",
+    );
   });
 
   it("previews the first line that has text", () => {
@@ -121,7 +130,12 @@ describe("submitting quotes", () => {
     expect(
       attachments.map((attachment) => attachment.type === "text" && attachment.contextKind),
     ).toEqual(["quote", "quote"]);
-    expect(attachments[0]).toMatchObject({ title: "src/app.ts:12-18" });
-    expect(attachments[1]).toMatchObject({ title: null });
+    expect(attachments[0]).toMatchObject({ title: "const a = 1;" });
+    expect(attachments[1]).toMatchObject({ title: "hello" });
+  });
+
+  it("tells a sent quote of code from one of a reply by where it came from", () => {
+    expect(getSentQuoteSource(quoteToAgentAttachment(code))).toBe("src/app.ts:12-18");
+    expect(getSentQuoteSource(quoteToAgentAttachment({ source: "reply", text: "hi" }))).toBeNull();
   });
 });

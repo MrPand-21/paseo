@@ -65,9 +65,15 @@ export function getQuotePreview(quote: Quote): string {
   return truncate(firstLine.trim().replace(/\s+/g, " "), PREVIEW_MAX_CHARS);
 }
 
-/** What the chip's list shows for a quote: the start of its text, with the file when it has one. */
+/**
+ * What the chip's list shows under a quote's first line: where it came from, and the start of its
+ * text when that holds more than the first line did.
+ */
 export function getQuoteListDetail(quote: Quote, replyLabel: string): string {
-  return `${getQuoteSourceLabel(quote, replyLabel)}\n${truncate(quote.text, LIST_PREVIEW_MAX_CHARS)}`;
+  const source = getQuoteSourceLabel(quote, replyLabel);
+  return quote.text.trim() === getQuotePreview(quote)
+    ? source
+    : `${source}\n${truncate(quote.text, LIST_PREVIEW_MAX_CHARS)}`;
 }
 
 function formatLines({ startLine, endLine }: Quote): string {
@@ -118,12 +124,20 @@ export function formatQuoteForAgent(quote: Quote): string {
   return lines.join("\n");
 }
 
+/** The title is the quote's first line: the agent reads `text`, and a sent message shows the title. */
 export function quoteToAgentAttachment(quote: Quote): Extract<AgentAttachment, { type: "text" }> {
   return {
     type: "text",
     mimeType: "text/plain",
     contextKind: "quote",
-    title: quote.source === "code" && quote.path ? getQuoteSourceLabel(quote, "") : null,
+    title: getQuotePreview(quote),
     text: formatQuoteForAgent(quote),
   };
+}
+
+const SENT_CODE_QUOTE = /^The user quoted this code from (.+?)\. Their message refers to it\.\n/;
+
+/** Where a sent quote of code came from, as "src/app.ts:12-18". Null for a quote of a reply. */
+export function getSentQuoteSource(attachment: Extract<AgentAttachment, { type: "text" }>): string | null {
+  return SENT_CODE_QUOTE.exec(attachment.text)?.[1] ?? null;
 }

@@ -75,7 +75,12 @@ function sentAttachmentEntry(
   }
   if (attachment.type === "text") {
     const type = attachment.externalResource?.identifier.trim();
-    return contentEntry({ key, content: pill, type, ...closed });
+    // Quotes are counted by where they came from, as in the draft.
+    const kind =
+      attachment.contextKind === "quote"
+        ? { type: "other" as const, name: pill.subtitle }
+        : undefined;
+    return contentEntry({ key, content: pill, type, kind, ...closed });
   }
   const kind =
     attachment.type === "uploaded_file"
