@@ -30,6 +30,11 @@ export function WorkspaceScreenModelProvider({
   );
 }
 
+/** The enclosing workspace's identity, or null outside a workspace. */
+export function useOptionalWorkspaceRef(): WorkspaceRef | null {
+  return useContext(WorkspaceRefContext);
+}
+
 /** Returns the enclosing workspace's identity. Throws outside a workspace. */
 export function useWorkspaceRef(): WorkspaceRef {
   const workspace = useContext(WorkspaceRefContext);

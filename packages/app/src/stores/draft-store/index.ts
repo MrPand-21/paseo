@@ -1,7 +1,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { AttachmentMetadata, WorkspaceFileComposerAttachment } from "@/attachments/types";
+import type {
+  AttachmentMetadata,
+  Quote,
+  UserComposerAttachment,
+  WorkspaceFileComposerAttachment,
+} from "@/attachments/types";
+import { appendQuote } from "@/attachments/quote";
 import { appendWorkspaceFileAttachment } from "@/attachments/workspace-file";
 import {
   garbageCollectAttachments,
@@ -80,6 +86,7 @@ interface DraftStoreActions {
     draftKey: string;
     attachment: WorkspaceFileComposerAttachment;
   }) => Promise<void>;
+  attachQuote: (input: { draftKey: string; quote: Quote }) => Promise<void>;
   getCreateModalDraft: () => DraftInput | null;
   saveCreateModalDraft: (draft: DraftInput | null) => void;
   collectActiveAttachmentIds: () => string[];
@@ -284,6 +291,32 @@ async function migrateAllLegacyDrafts(): Promise<void> {
       });
     }
   }
+}
+
+async function appendToDraft(
+  draftKey: string,
+  append: (current: UserComposerAttachment[]) => UserComposerAttachment[],
+): Promise<void> {
+  await useDraftStore.getState().hydrateDraftInput({ draftKey });
+  useDraftStore.setState((state) => {
+    const existing = state.drafts[draftKey];
+    const draft = toDraftInputIfReady(existing) ?? { text: "", attachments: [] };
+    return {
+      drafts: {
+        ...state.drafts,
+        [draftKey]: createDraftRecord({
+          draft: { ...draft, attachments: append(draft.attachments) },
+          lifecycle: "active",
+          previousVersion: existing?.version,
+        }),
+      },
+      attachmentFocusRequestByDraftKey: {
+        ...state.attachmentFocusRequestByDraftKey,
+        [draftKey]: (state.attachmentFocusRequestByDraftKey[draftKey] ?? 0) + 1,
+      },
+    };
+  });
+  scheduleAttachmentGc();
 }
 
 export const useDraftStore = create<DraftStore>()(
@@ -511,31 +544,11 @@ export const useDraftStore = create<DraftStore>()(
         });
       },
 
-      attachWorkspaceFile: async ({ draftKey, attachment }) => {
-        await get().hydrateDraftInput({ draftKey });
-        set((state) => {
-          const existing = state.drafts[draftKey];
-          const draft = toDraftInputIfReady(existing) ?? { text: "", attachments: [] };
-          return {
-            drafts: {
-              ...state.drafts,
-              [draftKey]: createDraftRecord({
-                draft: {
-                  ...draft,
-                  attachments: appendWorkspaceFileAttachment(draft.attachments, attachment),
-                },
-                lifecycle: "active",
-                previousVersion: existing?.version,
-              }),
-            },
-            attachmentFocusRequestByDraftKey: {
-              ...state.attachmentFocusRequestByDraftKey,
-              [draftKey]: (state.attachmentFocusRequestByDraftKey[draftKey] ?? 0) + 1,
-            },
-          };
-        });
-        scheduleAttachmentGc();
-      },
+      attachWorkspaceFile: ({ draftKey, attachment }) =>
+        appendToDraft(draftKey, (current) => appendWorkspaceFileAttachment(current, attachment)),
+
+      attachQuote: ({ draftKey, quote }) =>
+        appendToDraft(draftKey, (current) => appendQuote(current, quote)),
 
       getCreateModalDraft: () => {
         const record = get().createModalDraft;

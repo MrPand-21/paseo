@@ -43,6 +43,28 @@ describe("prompt attachments", () => {
     ]);
   });
 
+  it("places quotes before the user's own text", () => {
+    const quote = {
+      type: "text" as const,
+      mimeType: "text/plain" as const,
+      contextKind: "quote" as const,
+      title: "src/app.ts:12-18",
+      text: "The user quoted this code.",
+    };
+    const other = {
+      type: "text" as const,
+      mimeType: "text/plain" as const,
+      title: "Notes",
+      text: "Notes",
+    };
+
+    expect(buildAgentPrompt("Why does this fail?", undefined, [other, quote])).toEqual([
+      quote,
+      { type: "text", text: "Why does this fail?" },
+      other,
+    ]);
+  });
+
   it("returns undefined when firstAgentContext is empty", () => {
     expect(buildAgentBranchNameSeed(undefined)).toBeUndefined();
     expect(buildAgentBranchNameSeed({})).toBeUndefined();

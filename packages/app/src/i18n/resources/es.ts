@@ -219,6 +219,13 @@ export const es: TranslationResources = {
       settingOff: "Desactivado",
     },
   },
+  quote: {
+    addToChat: "Añadir al chat",
+    reply: "Respuesta",
+    remove: "Quitar cita",
+    openSource: "Ir a {{source}}",
+    cut: "Cita recortada a los primeros {{characters}} caracteres",
+  },
   composer: {
     placeholders: {
       desktop: "Envíe un mensaje al agente, etiquete@fileso use/commandsy/skills",
@@ -472,6 +479,7 @@ export const es: TranslationResources = {
       commentsOne: "1 comentario",
       commentsMany: "{{count}} comentarios",
       textAttachment: "Adjunto de texto",
+      quote: "Cita",
       text: "Texto",
       file: "Archivo",
     },

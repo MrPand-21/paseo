@@ -113,6 +113,18 @@ export const UserComposerAttachmentSchema: z.ZodType<UserComposerAttachment> = z
         }),
       ]),
     }),
+    z.strictObject({
+      kind: z.literal("quote"),
+      quote: z.strictObject({
+        source: z.enum(["reply", "code"]),
+        text: z.string(),
+        path: z.string().optional(),
+        startLine: z.number().int().positive().optional(),
+        endLine: z.number().int().positive().optional(),
+        language: z.string().optional(),
+        omittedChars: z.number().int().positive().optional(),
+      }),
+    }),
     z.strictObject({ kind: z.literal("forge_issue"), item: IssueItemSchema }),
     z.strictObject({ kind: z.literal("forge_change_request"), item: ChangeRequestItemSchema }),
     z.strictObject({ kind: z.literal("github_issue"), item: IssueItemSchema }),

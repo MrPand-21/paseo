@@ -218,6 +218,13 @@ export const ko: TranslationResources = {
       settingOff: "꺼짐",
     },
   },
+  quote: {
+    addToChat: "채팅에 추가",
+    reply: "답변",
+    remove: "인용 제거",
+    openSource: "{{source}}(으)로 이동",
+    cut: "인용이 처음 {{characters}}자로 잘렸습니다",
+  },
   composer: {
     placeholders: {
       desktop: "에이전트에게 메시지를 보내거나 @files 태그, /commands, /skills를 사용하세요",
@@ -467,6 +474,7 @@ export const ko: TranslationResources = {
       commentsOne: "댓글 1개",
       commentsMany: "댓글 {{count}}개",
       textAttachment: "텍스트 첨부",
+      quote: "인용",
       text: "텍스트",
       file: "파일",
     },

@@ -9,8 +9,12 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { createQuote } from "@/attachments/quote";
 import { useToast } from "@/contexts/toast-context";
 import { useStableEvent } from "@/hooks/use-stable-event";
+import { AddToChatButton } from "@/quote-selection/add-to-chat-button";
+import { useAddCodeQuote } from "@/quote-selection/use-add-quote";
+import { useSelectionOffer } from "@/quote-selection/use-selection-button";
 import { InlineReviewAddButton, InlineReviewThread } from "@/review";
 import { copyToClipboard } from "@/utils/copy-to-clipboard";
 import type { ReviewableDiffTarget } from "@/utils/diff-layout";
@@ -24,7 +28,9 @@ import {
   hitTestDiffDocument,
   selectAllSource,
   selectCellSource,
+  selectedSourceQuote,
   selectedSourceText,
+  selectionRectangles,
 } from "./hit-testing";
 import { retainHorizontalOffsetMapForPaths } from "./horizontal-offsets";
 import { HorizontalScroll } from "./horizontal-scroll.web";
@@ -900,6 +906,31 @@ export function DiffSurface(props: DiffSurfaceProps) {
     const selection = selectCellSource(currentModel, contextHit.position);
     writeSourceText(selectedSourceText(currentModel, selection));
   }, [contextHit, writeSourceText]);
+  const addCodeQuote = useAddCodeQuote();
+  const readQuote = useCallback(() => {
+    const currentModel = modelRef.current;
+    const selection = selectionRef.current;
+    const scroll = scrollRef.current;
+    if (!addCodeQuote || !currentModel || !selection || !scroll) return null;
+    const source = selectedSourceQuote(currentModel, selection);
+    const quote = source ? createQuote({ source: "code", ...source }) : null;
+    const last = selectionRectangles({ model: currentModel, selection }).at(-1);
+    if (!quote || !last) return null;
+    const file = currentModel.files[last.fileIndex];
+    const scrolledX = currentModel.wrapLines ? 0 : (horizontalOffsetsRef.current.get(file?.path ?? "") ?? 0);
+    const box = scroll.getBoundingClientRect();
+    const right = box.left + Math.min(last.x + last.width - scrolledX, last.clipX + last.clipWidth);
+    const top = box.top + last.y - scrollTopRef.current;
+    return { quote, rect: { left: right, right, top, bottom: top + last.height } };
+  }, [addCodeQuote]);
+  const { offer: quoteOffer, dismiss: dismissQuoteOffer } = useSelectionOffer(readQuote);
+  const addSelectionToChat = useCallback(() => {
+    const current = readQuote();
+    if (!current) return;
+    addCodeQuote?.(current.quote);
+    setSelection(null);
+    dismissQuoteOffer();
+  }, [addCodeQuote, dismissQuoteOffer, readQuote, setSelection]);
   const selectAll = useCallback(() => {
     const currentModel = modelRef.current;
     if (currentModel) {
@@ -1041,6 +1072,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
       {hoveredAffordance?.hit.target && reviewActions ? (
         <InlineReviewAddButton onPress={addHoveredComment} style={affordanceStyle} />
       ) : null}
+      {quoteOffer ? <AddToChatButton rect={quoteOffer.rect} onPress={addSelectionToChat} /> : null}
     </div>
   );
 
@@ -1064,6 +1096,15 @@ export function DiffSurface(props: DiffSurfaceProps) {
         >
           {t("common.actions.copyLine")}
         </ContextMenuItem>
+        {addCodeQuote ? (
+          <ContextMenuItem
+            disabled={!hasSelection}
+            onSelect={addSelectionToChat}
+            testID="diff-source-add-to-chat"
+          >
+            {t("quote.addToChat")}
+          </ContextMenuItem>
+        ) : null}
         <ContextMenuSeparator />
         <ContextMenuItem onSelect={selectAll} testID="diff-source-select-all">
           {t("common.actions.selectAll")}

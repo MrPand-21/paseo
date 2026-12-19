@@ -219,6 +219,13 @@ export const ja: TranslationResources = {
       settingOff: "オフ",
     },
   },
+  quote: {
+    addToChat: "チャットに追加",
+    reply: "返信",
+    remove: "引用を削除",
+    openSource: "{{source}} に移動",
+    cut: "引用を先頭 {{characters}} 文字に切り詰めました",
+  },
   composer: {
     placeholders: {
       desktop: "エージェントにメッセージ、@ファイル、/コマンドや/スキルを入力",
@@ -472,6 +479,7 @@ export const ja: TranslationResources = {
       commentsOne: "1件のコメント",
       commentsMany: "{{count}}件のコメント",
       textAttachment: "テキスト添付ファイル",
+      quote: "引用",
       text: "テキスト",
       file: "ファイル",
     },

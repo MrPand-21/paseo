@@ -1,4 +1,5 @@
 import type { SelectedFile } from "@/attachments/selected-file";
+import type { Quote } from "@/attachments/types";
 import { prepareImageAttachmentsForSend, withRetainedAttachments } from "@/attachments/service";
 import { FILE_UPLOAD_MAX_BYTES } from "@/attachments/upload-limit";
 import type { AgentProvider, ProviderOptions } from "@getpaseo/protocol/agent-types";
@@ -452,6 +453,7 @@ export async function enqueueComposerAgentMessage(
 
 export interface OpenComposerAttachmentInput {
   attachment: ComposerAttachment;
+  openQuoteSource?: (quote: Quote) => void;
   setLightboxMetadata: (metadata: AttachmentMetadata) => void;
   openWorkspaceAttachment: (input: { attachment: ComposerAttachment }) => boolean;
   openExternalUrl: (url: string) => void;
@@ -463,6 +465,10 @@ export function openComposerAttachment(input: OpenComposerAttachmentInput): void
     return;
   }
   if (input.attachment.kind === "file" || input.attachment.kind === "workspace_file") {
+    return;
+  }
+  if (input.attachment.kind === "quote") {
+    input.openQuoteSource?.(input.attachment.quote);
     return;
   }
   if (input.attachment.kind === "agent_attachment") {

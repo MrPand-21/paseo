@@ -218,6 +218,13 @@ export const zhCN: TranslationResources = {
       settingOff: "关",
     },
   },
+  quote: {
+    addToChat: "添加到聊天",
+    reply: "回复",
+    remove: "移除引用",
+    openSource: "跳转到 {{source}}",
+    cut: "引用已截断为前 {{characters}} 个字符",
+  },
   composer: {
     placeholders: {
       desktop: "给 Agent 发消息，标记 @files，或使用 /commands 和 /skills",
@@ -466,6 +473,7 @@ export const zhCN: TranslationResources = {
       commentsOne: "1 条评论",
       commentsMany: "{{count}} 条评论",
       textAttachment: "文本附件",
+      quote: "引用",
       text: "文本",
       file: "文件",
     },

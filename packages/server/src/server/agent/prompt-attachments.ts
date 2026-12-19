@@ -34,17 +34,17 @@ export function buildAgentPrompt(
     return normalized;
   }
 
-  const chatHistoryAttachments: AgentAttachment[] = [];
+  const contextAttachments: AgentAttachment[] = [];
   const otherAttachments: AgentAttachment[] = [];
   for (const attachment of attachments ?? []) {
-    if (attachment.type === "text" && attachment.contextKind === "chat_history") {
-      chatHistoryAttachments.push(attachment);
+    if (attachment.type === "text" && attachment.contextKind) {
+      contextAttachments.push(attachment);
     } else {
       otherAttachments.push(attachment);
     }
   }
 
-  const blocks: AgentPromptContentBlock[] = [...chatHistoryAttachments];
+  const blocks: AgentPromptContentBlock[] = [...contextAttachments];
   if (normalized.length > 0) {
     blocks.push({ type: "text", text: normalized });
   }

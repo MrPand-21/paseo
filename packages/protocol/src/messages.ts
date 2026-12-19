@@ -1498,7 +1498,7 @@ export const TextAttachmentSchema = z
   })
   .transform(({ contextKind, ...attachment }) => ({
     ...attachment,
-    ...(contextKind === "chat_history" ? { contextKind } : {}),
+    ...(contextKind === "chat_history" || contextKind === "quote" ? { contextKind } : {}),
   }));
 
 export const ReviewAttachmentContextLineSchema = z.object({
