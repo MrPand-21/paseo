@@ -114,6 +114,7 @@ import {
   renderProviderPromptText,
 } from "./provider-switch/index.js";
 import type { AgentOwner } from "./agent-owner.js";
+import { openSwitchTarget, switchKeptNativeSession } from "../plaion/switch-carry-over.js";
 import type {
   AgentTimelineFetchOptions,
   AgentTimelineFetchResult,
@@ -3259,7 +3260,9 @@ export class AgentManager {
     });
     const result: SwitchAgentProviderResult = {
       agent,
-      handoffPrompt: prependHandoffAttachment(input.prompt, handoff.attachment),
+      handoffPrompt: switchKeptNativeSession(markerRow?.item)
+        ? input.prompt
+        : prependHandoffAttachment(input.prompt, handoff.attachment),
       markerSeq: activeHead.activeSegmentStartSeq,
       context: handoff.summary,
     };
@@ -3416,7 +3419,20 @@ export class AgentManager {
         own: storedConfig.providerOptions,
       });
 
-      targetSession = await targetClient.createSession(providerLaunchConfig, launchContext);
+      const opened = await openSwitchTarget({
+        fromProvider: source.fromProvider,
+        toProvider: input.toProvider,
+        adapterOf: (provider) => this.adapterOf(provider),
+        sourceClient: this.clients.get(source.fromProvider),
+        targetClient,
+        fromPersistence: source.fromPersistence,
+        cwd: source.cwd,
+        launchEnv: source.launchEnv,
+        config: providerLaunchConfig,
+        launchContext,
+        logger: this.logger,
+      });
+      targetSession = opened.session;
       await this.requireExternalMcpSupport(targetSession, providerLaunchConfig, launchContext);
       const targetRuntimeInfo = await targetSession.getRuntimeInfo().catch(() => undefined);
       const targetPersistence = normalizePersistenceForConfig(
@@ -3485,7 +3501,7 @@ export class AgentManager {
         workspaceId: source.workspaceId,
         owner: source.owner,
         background: source.background,
-        launchEnv: source.launchEnv,
+        launchEnv: opened.launchEnv,
         createdAt: source.createdAt,
         updatedAt: new Date(),
         lastUserMessageAt: source.lastUserMessageAt,
@@ -3499,7 +3515,10 @@ export class AgentManager {
 
       const result: SwitchAgentProviderResult = {
         agent: switchedAgent,
-        handoffPrompt: prependHandoffAttachment(input.prompt, handoff.attachment),
+        handoffPrompt: prependHandoffAttachment(
+          input.prompt,
+          opened.summaryAttachment(handoff.attachment),
+        ),
         markerSeq,
         context: handoff.summary,
       };
@@ -5373,6 +5392,7 @@ export class AgentManager {
       limit: 1,
     });
     const markerRow = markerPage.rows.find((r) => r.seqStart === head.activeSegmentStartSeq);
+    if (switchKeptNativeSession(markerRow?.item)) return prompt;
     const fromProvider =
       markerRow?.item.type === "provider_switch" ? markerRow.item.fromProvider : agent.provider;
     const stored = this.registry ? await this.registry.get(agent.id) : null;

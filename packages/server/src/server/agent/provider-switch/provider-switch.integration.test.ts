@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -26,6 +26,7 @@ import type {
   AgentStreamEvent,
   ConversationRewindResult,
 } from "../agent-sdk-types.js";
+import { claudeProjectDirSync } from "../providers/claude/project-dir.js";
 import { renderProviderPromptText } from "./index.js";
 
 const BASE_CAPABILITIES = {
@@ -809,6 +810,105 @@ describe("AgentManager provider switching", () => {
     }
     const done = await manager.waitForAgentEvent(created.id);
     expect(done.status).toBe("idle");
+  });
+});
+
+describe("AgentManager provider switching between two logins of Claude", () => {
+  function createTwoLoginHarness() {
+    const harness = createHarness();
+    const configDir = (label: string) => {
+      const dir = mkdtempSync(join(tmpdir(), `paseo-switch-${label}-`));
+      onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+      return dir;
+    };
+    const login = (provider: string, dir: string) =>
+      Object.assign(new FakeClient(provider), {
+        resolveUsageLaunch: async () => ({
+          command: "claude",
+          args: [],
+          env: { CLAUDE_CONFIG_DIR: dir },
+        }),
+      });
+    const sourceConfigDir = configDir("login-a");
+    const claude = login("claude", sourceConfigDir);
+    const claudeB = login("claude-b", configDir("login-b"));
+    const definitions = buildProviderRegistry(harness.logger);
+    const manager = new AgentManager({
+      logger: harness.logger,
+      registry: harness.storage,
+      timeline: harness.timeline,
+      clients: { claude, "claude-b": claudeB },
+      providerDefinitions: {
+        claude: definitions.claude,
+        "claude-b": { enabled: true, derivedFromProviderId: "claude" },
+      },
+    });
+    onTestFinished(async () => {
+      await manager.flush().catch(() => undefined);
+    });
+    const writeSourceTranscript = (sessionId: string) => {
+      const project = claudeProjectDirSync(harness.cwd, { configDir: sourceConfigDir });
+      mkdirSync(project, { recursive: true });
+      writeFileSync(join(project, `${sessionId}.jsonl`), "{}\n");
+    };
+    return { ...harness, manager, claude, claudeB, writeSourceTranscript };
+  }
+
+  it("keeps the native session and attaches no summary", async () => {
+    const { cwd, manager, storage, timeline, claudeB, writeSourceTranscript } =
+      createTwoLoginHarness();
+    const agentId = randomUUID();
+    await manager.createAgent({ provider: "claude", cwd }, agentId, {});
+    await runAndWaitIdle(manager, agentId, "The code word is heron", "msg-1");
+    writeSourceTranscript("claude-sess-1");
+
+    const switched = await manager.switchAgentProvider(agentId, {
+      toProvider: "claude-b",
+      prompt: "What is the code word?",
+      messageId: "msg-2",
+    });
+
+    expect(switched.agent.provider).toBe("claude-b");
+    expect(switched.handoffPrompt).toBe("What is the code word?");
+    expect(claudeB.resumeCalls).toBe(1);
+    expect(switched.agent.persistence).toMatchObject({
+      provider: "claude-b",
+      sessionId: "claude-sess-1",
+    });
+    const marker = (await timeline.readRows({ agentId })).find(
+      (row) => row.item.type === "provider_switch",
+    );
+    expect(marker?.item).toMatchObject({
+      fromSessionId: "claude-sess-1",
+      toSessionId: "claude-sess-1",
+    });
+
+    await runAndWaitIdle(manager, agentId, switched.handoffPrompt, "msg-2");
+
+    const firstPrompt = claudeB.createdSessions[0]!.receivedPrompts[0]!.prompt;
+    expect(renderProviderPromptText(firstPrompt)).not.toContain("<chat-history-summary>");
+    expect((await storage.get(agentId))?.launchEnv).toEqual({
+      CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: "1",
+    });
+  });
+
+  it("switches with the summary when the session file cannot be transferred", async () => {
+    const { cwd, manager, storage, claudeB } = createTwoLoginHarness();
+    const agentId = randomUUID();
+    await manager.createAgent({ provider: "claude", cwd }, agentId, {});
+    await runAndWaitIdle(manager, agentId, "The code word is heron", "msg-1");
+
+    const switched = await manager.switchAgentProvider(agentId, {
+      toProvider: "claude-b",
+      prompt: "What is the code word?",
+      messageId: "msg-2",
+    });
+
+    expect(switched.agent.provider).toBe("claude-b");
+    expect(claudeB.resumeCalls).toBe(0);
+    expect(renderProviderPromptText(switched.handoffPrompt)).toContain("<chat-history-summary>");
+    expect(renderProviderPromptText(switched.handoffPrompt)).toContain("The code word is heron");
+    expect((await storage.get(agentId))?.launchEnv).toBeUndefined();
   });
 });
 
