@@ -1,0 +1,35 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "if command -v offbox >/dev/null 2>&1; then offbox hook pre-bash; fi",
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash"
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "command": "if command -v offbox >/dev/null 2>&1; then offbox hook session-end; fi",
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "if command -v offbox >/dev/null 2>&1; then offbox hook prompt-submit; fi",
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}

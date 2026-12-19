@@ -1,0 +1,8 @@
+version: 1
+project: plaion
+size: xlarge
+idle_timeout: 15m
+setup:
+  - "[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci"
+  - npm run build:server
+  - cd packages/app && PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright npx playwright install --with-deps chromium

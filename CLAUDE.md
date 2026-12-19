@@ -206,3 +206,63 @@ The app runs on iOS, Android, web (browser), and web (Electron desktop). Code is
 ## Debugging
 
 Find the complete daemon logs and traces in the $PASEO_HOME/daemon.log
+
+<!-- offbox:begin (written by offbox skill install --repo; edits inside are replaced) -->
+## Offbox
+
+This repository runs on Offbox machines, two per git worktree: the
+workbench, where commands run, and the machine, where the dev server runs.
+Do the work that needs the project's dependencies there, never on this
+computer:
+
+- Install, build, test, lint and type-check with `offbox exec -- <command>`
+  (for example `offbox exec -- npm ci`, `offbox exec -- npm test`). It syncs
+  the worktree first and prints the command's output and exit status. It
+  runs on the workbench, whose database (if setup starts one) is its own.
+- A command that must act on the dev server's machine (a migration or seed
+  of the database the dev server uses, a look at its files) takes
+  `--dev`: `offbox exec --dev -- <command>`. Tests that need the dev
+  server or its database running take `--deps` instead: the machine's
+  ports answer on the workbench's localhost while they run.
+- When offbox.yaml declares services, each has a machine of its own:
+  `offbox dev --detach` starts them all, `offbox dev web --detach` only web, and
+  commands for one machine take `--service <name>` (`offbox logs --service api`).
+- Start the dev server with `offbox dev --detach`, wait with
+  `offbox wait --timeout 9m`, read it with `offbox logs -n 200`. Its ports
+  are then on http://localhost:<port>.
+- To see a page the dev server serves, pipe a Playwright snippet to
+  `offbox browser` (screenshots, clicks, `await pageInfo()`).
+- From a folder outside the worktree (a scratch folder), name the worktree:
+  `offbox -C <worktree> exec -- <command>`. The browser also takes a
+  machine by name, with no worktree at all: `offbox browser -w <name>`.
+- Do not run the package manager's install, the test suites or the dev
+  server locally; a hook stops them.
+- Never put offbox, or a server on the machine, in the background with `&`,
+  `nohup` or `tmux`: `offbox exec` blocks until the command ends and
+  `offbox dev` keeps the server alive.
+- A teammate's workspace is theirs: when offbox refuses one and names its
+  owner, ask the user, and pass `--yes` only once they agree.
+- Run `git fetch` before a review: the machine gets origin's base branch as
+  this computer last fetched it, so `offbox exec -- git diff origin/<base>...`
+  works there.
+- Plans cap machines (the free plan: 3 running, 5
+  kept). At a limit, run `offbox ls` and suggest `offbox prune` (machines of
+  deleted worktrees) or `offbox rm <name>` to the user; do not remove
+  machines yourself.
+- Pushing and `gh` work on the machine when the organisation linked the
+  Offbox GitHub App to the repository; otherwise push from this computer.
+- To run machines in the user's own AWS account, run `offbox byoc init` and
+  `terraform plan` in the directory it writes, show the user the plan, and
+  run `terraform apply` only once they agree: it creates IAM roles and an
+  EC2 host in their account.
+- In a sealed pool whose members sign in with the company's identity
+  provider, offbox may open the user's browser to sign in and wait: tell the
+  user to finish it there. Where it says to run `offbox sso login`, run it
+  (it opens the browser too) and then the command again.
+- When the user says they are leaving and want the work to go on, suggest
+  /handoff: it sends this session to their Offbox runner when they type /exit.
+- When offbox says a newer offbox is out, run `offbox update`: it installs
+  the release Offbox signed, and the daemon moves to it by itself.
+- `offbox --help` has the rest. Never run `offbox allow` yourself: it sends the
+  user's secrets, so ask the user to.
+<!-- offbox:end -->
