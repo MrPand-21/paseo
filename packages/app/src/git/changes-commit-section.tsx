@@ -40,7 +40,8 @@ import type { ShortcutKey } from "@/utils/format-shortcut";
 
 const COMMIT_SHORTCUT: ShortcutKey[] = ["mod", "Enter"];
 const MAX_MESSAGE_LINES = 6;
-// Below this width the shortcut hint hides, so the label is never the part that gives way.
+// "Commit" and the hint need about 130 px. The hint hides below this width and while a commit
+// runs, so the label is never the part that gives way.
 const HINT_MIN_BUTTON_WIDTH = 150;
 
 interface ChangesCommitSectionProps {
@@ -197,9 +198,9 @@ function formatCounts(state: SmartCommitState): string {
 
 function useSmartLabel(state: SmartCommitState, action: GitAction | null): string {
   const { t } = useTranslation();
+  if (action && action.status !== "idle") return actionLabel(action);
   if (state.kind === "up-to-date") return t("workspace.git.smartButton.upToDate");
   if (!action) return t("workspace.git.actions.commit.label");
-  if (action.status !== "idle") return actionLabel(action);
   const label = state.kind === "sync" ? t("workspace.git.smartButton.sync") : action.label;
   const counts = formatCounts(state);
   return counts ? `${label} ${counts}` : label;
@@ -221,7 +222,10 @@ function SmartButton({
     [],
   );
   const showHint =
-    state.kind === "commit" && width !== null && width >= HINT_MIN_BUTTON_WIDTH && !!action;
+    state.kind === "commit" &&
+    action?.status === "idle" &&
+    width !== null &&
+    width >= HINT_MIN_BUTTON_WIDTH;
   const trailing = useMemo(
     () => (showHint ? <Shortcut keys={COMMIT_SHORTCUT} /> : undefined),
     [showHint],
@@ -325,7 +329,7 @@ function RecapButton({
           />
         </View>
       </TooltipTrigger>
-      <TooltipContent side="bottom">
+      <TooltipContent side="top">
         <Text style={styles.tooltipText}>{label}</Text>
       </TooltipContent>
     </Tooltip>
