@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_DROP_FILE_BYTES,
+  moveExplorerEntryOnHost,
   moveExplorerFile,
+  writeDroppedFile,
   writeNewExplorerFile,
+  type DroppedFile,
   type ExplorerTransferClient,
+  type HostTransferClient,
 } from "./transfer";
 
 const CWD = "/repo";
@@ -272,5 +276,219 @@ describe("moveExplorerFile", () => {
     expect(result).toEqual({ status: "error", error: "Permission denied" });
     expect(host.paths()).toEqual(["notes.txt"]);
     expect(host.read("notes.txt")).toEqual(text("locked"));
+  });
+});
+
+/**
+ * The requests a Plaion host adds, over the same in-memory files. An upload is held until an
+ * import names it, and every request is recorded so a test can tell which route was taken.
+ */
+class FakePlaionHost extends FakeHost implements HostTransferClient {
+  readonly requests: string[] = [];
+  private readonly uploads = new Map<string, Uint8Array>();
+  failMove: string | null = null;
+  failUpload: string | null = null;
+
+  override async createFileEntry(input: { parentPath: string; name: string }) {
+    this.requests.push("create");
+    return super.createFileEntry(input);
+  }
+
+  async movePlaionFileEntry(input: { path: string; destinationDirectory: string }) {
+    this.requests.push("move");
+    if (this.failMove) {
+      return { success: false, path: null, error: this.failMove };
+    }
+    const name = input.path.slice(input.path.lastIndexOf("/") + 1);
+    const moved =
+      input.destinationDirectory === "." ? name : `${input.destinationDirectory}/${name}`;
+    for (const path of this.paths()) {
+      if (path === input.path || path.startsWith(`${input.path}/`)) {
+        this.seed(`${moved}${path.slice(input.path.length)}`, this.read(path)!);
+        await super.deleteFileEntry({ path });
+      }
+    }
+    return { success: true, path: moved, error: null };
+  }
+
+  async uploadFile(input: { fileName: string; bytes: Uint8Array }) {
+    this.requests.push("upload");
+    if (this.failUpload) {
+      return { file: null, error: this.failUpload };
+    }
+    const id = `upload-${this.uploads.size + 1}`;
+    this.uploads.set(id, input.bytes);
+    return { file: { id }, error: null };
+  }
+
+  async importPlaionUploadedFile(input: { directory: string; name: string; uploadId: string }) {
+    this.requests.push("import");
+    const bytes = this.uploads.get(input.uploadId);
+    this.uploads.delete(input.uploadId);
+    const path = input.directory === "." ? input.name : `${input.directory}/${input.name}`;
+    if (!bytes) {
+      return { success: false, path: null, error: "Unknown upload" };
+    }
+    if (this.read(path)) {
+      return { success: false, path: null, error: `"${input.name}" already exists` };
+    }
+    this.seed(path, bytes);
+    return { success: true, path, error: null };
+  }
+}
+
+describe("moveExplorerEntryOnHost", () => {
+  it("moves a file over the write limit with one request", async () => {
+    const host = new FakePlaionHost();
+    const bytes = new Uint8Array(MAX_DROP_FILE_BYTES + 1).fill(7);
+    host.seed("video.mp4", bytes);
+
+    const result = await moveExplorerEntryOnHost(host, {
+      cwd: CWD,
+      path: "video.mp4",
+      directory: "assets",
+    });
+
+    expect(result).toEqual({ status: "ok", path: "assets/video.mp4" });
+    expect(host.paths()).toEqual(["assets/video.mp4"]);
+    expect(host.read("assets/video.mp4")).toEqual(bytes);
+    expect(host.requests).toEqual(["move"]);
+  });
+
+  it("moves a folder with what is in it", async () => {
+    const host = new FakePlaionHost();
+    host.seed("src/nested/deep.ts", text("deep"));
+    host.seed("src/nested/a/b.ts", text("b"));
+    host.seed("src/total.ts", text("total"));
+
+    const result = await moveExplorerEntryOnHost(host, {
+      cwd: CWD,
+      path: "src/nested",
+      directory: "docs",
+    });
+
+    expect(result).toEqual({ status: "ok", path: "docs/nested" });
+    expect(host.paths()).toEqual(["docs/nested/a/b.ts", "docs/nested/deep.ts", "src/total.ts"]);
+  });
+
+  it("reports the host's refusal and a lost connection as errors", async () => {
+    const host = new FakePlaionHost();
+    host.seed("README.md", text("readme"));
+    host.failMove = '"README.md" already exists';
+
+    expect(
+      await moveExplorerEntryOnHost(host, { cwd: CWD, path: "README.md", directory: "docs" }),
+    ).toEqual({ status: "error", error: '"README.md" already exists' });
+    expect(
+      await moveExplorerEntryOnHost(
+        {
+          movePlaionFileEntry: async () => {
+            throw new Error("Transport not connected");
+          },
+        },
+        { cwd: CWD, path: "README.md", directory: "docs" },
+      ),
+    ).toEqual({ status: "error", error: "Transport not connected" });
+    expect(host.paths()).toEqual(["README.md"]);
+  });
+});
+
+describe("writeDroppedFile", () => {
+  function dropped(name: string, bytes: Uint8Array): DroppedFile {
+    return {
+      name,
+      size: bytes.byteLength,
+      mimeType: "",
+      readBytes: async () => bytes,
+    };
+  }
+
+  const small = Uint8Array.from({ length: 256 }, (_, index) => index);
+  const large = new Uint8Array(MAX_DROP_FILE_BYTES + 1).fill(9);
+
+  it.each([true, false])(
+    "writes a file within the limit through the write request (hostImports: %s)",
+    async (hostImports) => {
+      const host = new FakePlaionHost();
+
+      const result = await writeDroppedFile(host, {
+        cwd: CWD,
+        directory: "assets",
+        file: dropped("logo.bin", small),
+        hostImports,
+      });
+
+      expect(result).toEqual({ status: "ok", path: "assets/logo.bin" });
+      expect(host.read("assets/logo.bin")).toEqual(small);
+      expect(host.requests).toEqual(["create"]);
+    },
+  );
+
+  it("uploads a file over the limit and has the host place it, when the host can", async () => {
+    const host = new FakePlaionHost();
+
+    const result = await writeDroppedFile(host, {
+      cwd: CWD,
+      directory: "assets",
+      file: dropped("video.mp4", large),
+      hostImports: true,
+    });
+
+    expect(result).toEqual({ status: "ok", path: "assets/video.mp4" });
+    expect(host.read("assets/video.mp4")).toEqual(large);
+    expect(host.requests).toEqual(["upload", "import"]);
+  });
+
+  it("refuses a file over the limit without sending anything, when the host cannot", async () => {
+    const host = new FakePlaionHost();
+    let read = false;
+
+    const result = await writeDroppedFile(host, {
+      cwd: CWD,
+      directory: "assets",
+      file: {
+        ...dropped("video.mp4", large),
+        readBytes: async () => {
+          read = true;
+          return large;
+        },
+      },
+      hostImports: false,
+    });
+
+    expect(result).toEqual({ status: "too-large" });
+    expect(host.requests).toEqual([]);
+    expect(host.paths()).toEqual([]);
+    expect(read).toBe(false);
+  });
+
+  it("leaves an entry that already has the name of a large file untouched", async () => {
+    const host = new FakePlaionHost();
+    host.seed("assets/video.mp4", text("mine"));
+
+    const result = await writeDroppedFile(host, {
+      cwd: CWD,
+      directory: "assets",
+      file: dropped("video.mp4", large),
+      hostImports: true,
+    });
+
+    expect(result).toEqual({ status: "error", error: '"video.mp4" already exists' });
+    expect(host.read("assets/video.mp4")).toEqual(text("mine"));
+  });
+
+  it("reports a failed upload and does not ask for an import", async () => {
+    const host = new FakePlaionHost();
+    host.failUpload = "Upload size mismatch";
+
+    const result = await writeDroppedFile(host, {
+      cwd: CWD,
+      directory: "assets",
+      file: dropped("video.mp4", large),
+      hostImports: true,
+    });
+
+    expect(result).toEqual({ status: "error", error: "Upload size mismatch" });
+    expect(host.requests).toEqual(["upload"]);
   });
 });

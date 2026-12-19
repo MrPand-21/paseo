@@ -6735,6 +6735,29 @@ export class DaemonClientCore {
     });
   }
 
+  /** Send only to a host that advertises `server_info.features.plaionFileMove`. */
+  async movePlaionFileEntry(input: {
+    cwd: string;
+    path: string;
+    destinationDirectory: string;
+  }): Promise<CorrelatedResponsePayload<"plaion.fs.entry.move.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"plaion.fs.entry.move.response">({
+      message: { type: "plaion.fs.entry.move.request", ...input },
+    });
+  }
+
+  /** Send only to a host that advertises `server_info.features.plaionFileImport`. */
+  async importPlaionUploadedFile(input: {
+    cwd: string;
+    directory: string;
+    name: string;
+    uploadId: string;
+  }): Promise<CorrelatedResponsePayload<"plaion.fs.entry.import.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"plaion.fs.entry.import.response">({
+      message: { type: "plaion.fs.entry.import.request", ...input },
+    });
+  }
+
   async duplicateFileEntry(input: {
     cwd: string;
     path: string;

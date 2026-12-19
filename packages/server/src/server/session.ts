@@ -269,6 +269,7 @@ import {
 import type { FileObserver } from "./file-explorer/observer.js";
 import type { ProjectConfigStore } from "../utils/paseo-config-file.js";
 import { WorkspaceFilesSession } from "./session/files/workspace-files-session.js";
+import { PlaionFilesSession } from "./plaion/files.js";
 import { AgentConfigSession } from "./session/agent-config/agent-config-session.js";
 import { ProjectConfigSession } from "./session/project-config/project-config-session.js";
 import { DaemonSession, type DaemonRuntimeConfig } from "./session/daemon/daemon-session.js";
@@ -1056,6 +1057,7 @@ export class Session {
   private readonly usageSession: UsageSession;
   private readonly speechModelsSession: SpeechModelsSession;
   private readonly workspaceFilesSession: WorkspaceFilesSession;
+  private readonly plaionFiles: PlaionFilesSession;
   private readonly agentConfigSession: AgentConfigSession;
   private readonly projectConfigSession: ProjectConfigSession;
   private readonly daemonSession: DaemonSession;
@@ -1209,6 +1211,11 @@ export class Session {
       daemonState: this.daemonState,
       fileObserver: this.workspaceFileObserver,
       logger: this.sessionLogger,
+    });
+    this.plaionFiles = new PlaionFilesSession({
+      emit: (msg) => this.emitForSource(msg),
+      daemonState: this.daemonState,
+      paseoHome,
     });
     this.agentManager = agentManager;
     this.agentStorage = agentStorage;
@@ -4297,7 +4304,7 @@ export class Session {
         this.workspaceFilesSession.handleFileUploadRequest(msg, this.delivery);
         return undefined;
       default:
-        return undefined;
+        return this.plaionFiles.dispatch(msg);
     }
   }
 

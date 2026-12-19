@@ -9,13 +9,17 @@ export interface DraggedTreeEntry {
 }
 
 export type TreeMovePlan =
-  | { kind: "move"; destinationPath: string }
+  /**
+   * `host`: the host moves the entry itself, with one rename. `copy`: the host has no such
+   * request, so the file is written again in the new folder and the original is deleted.
+   */
+  | { kind: "move"; via: "host" | "copy"; destinationPath: string }
   /** The entry is already there, or the target is inside the dragged folder. Not a drop target. */
   | { kind: "none" }
   /**
-   * A folder aimed at a folder it could go to. The host has no request that moves an entry
-   * across folders, and a folder cannot be copied faithfully from here: its listing follows
-   * symlinks and does not say which entries are links.
+   * A folder aimed at a folder it could go to, on a host that cannot move it. A folder cannot be
+   * copied faithfully from here: its listing follows symlinks and does not say which entries are
+   * links.
    */
   | { kind: "folder-unsupported" };
 
@@ -27,18 +31,37 @@ function isWithinExplorerPath(candidate: string, ancestor: string): boolean {
   return candidate === ancestor || candidate.startsWith(`${ancestor}/`);
 }
 
-/** What dropping `entry` on the directory `targetDirectory` does. */
-export function planTreeMove(entry: DraggedTreeEntry, targetDirectory: string): TreeMovePlan {
+/**
+ * Where `path` is once the entry at `from` has moved to `to`: the entry itself and everything
+ * under it follow, any other path stays.
+ */
+export function pathAfterMove(path: string, from: string, to: string): string {
+  return isWithinExplorerPath(path, from) ? `${to}${path.slice(from.length)}` : path;
+}
+
+/**
+ * What dropping `entry` on the directory `targetDirectory` does. `hostMoves` is whether the host
+ * advertises its own move request (`server_info.features.plaionFileMove`).
+ */
+export function planTreeMove(
+  entry: DraggedTreeEntry,
+  targetDirectory: string,
+  hostMoves: boolean,
+): TreeMovePlan {
   if (entry.kind === "directory" && isWithinExplorerPath(targetDirectory, entry.path)) {
     return { kind: "none" };
   }
   if (parentExplorerPath(entry.path) === targetDirectory) {
     return { kind: "none" };
   }
+  const destinationPath = joinExplorerPath(targetDirectory, entry.name);
+  if (hostMoves) {
+    return { kind: "move", via: "host", destinationPath };
+  }
   if (entry.kind === "directory") {
     return { kind: "folder-unsupported" };
   }
-  return { kind: "move", destinationPath: joinExplorerPath(targetDirectory, entry.name) };
+  return { kind: "move", via: "copy", destinationPath };
 }
 
 /** The directory a drop on a row goes to: the folder itself, or the folder a file sits in. */

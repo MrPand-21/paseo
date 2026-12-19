@@ -396,6 +396,13 @@ export const MutableDaemonConfigPatchSchema = z
 
 export type MutableDaemonConfig = z.infer<typeof MutableDaemonConfigSchema>;
 export type MutableDaemonConfigPatch = z.infer<typeof MutableDaemonConfigPatchSchema>;
+import {
+  PlaionFileEntryImportRequestSchema,
+  PlaionFileEntryImportResponseSchema,
+  PlaionFileEntryMoveRequestSchema,
+  PlaionFileEntryMoveResponseSchema,
+  PlaionFileFeatureFlags,
+} from "./plaion/files.js";
 import type {
   AgentCapabilityFlags,
   AgentMetric,
@@ -4299,6 +4306,8 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   ProjectIconGetRequestSchema,
   FileDownloadTokenRequestSchema,
   FileUploadRequestSchema,
+  PlaionFileEntryMoveRequestSchema,
+  PlaionFileEntryImportRequestSchema,
   ClearAgentAttentionMessageSchema,
   ClientHeartbeatMessageSchema,
   PingMessageSchema,
@@ -4812,6 +4821,7 @@ export const ServerInfoStatusPayloadSchema = z
         providerSubagentArchive: z.boolean().optional(),
         // COMPAT(fsEntryOps): added in v0.3.0, remove gate after 2027-02-08.
         fsEntryOps: z.boolean().optional(),
+        ...PlaionFileFeatureFlags,
         // COMPAT(fsEntryDuplicate): added in v0.3.0, remove gate after 2027-02-09.
         fsEntryDuplicate: z.boolean().optional(),
         // COMPAT(checkoutDiscardChanges): added in v0.3.0, remove gate after 2027-02-08.
@@ -8854,6 +8864,8 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   ProjectIconGetResponseSchema,
   FileDownloadTokenResponseSchema,
   FileUploadResponseSchema,
+  PlaionFileEntryMoveResponseSchema,
+  PlaionFileEntryImportResponseSchema,
   ListProviderModelsResponseMessageSchema,
   ListProviderModesResponseMessageSchema,
   ListProviderFeaturesResponseMessageSchema,

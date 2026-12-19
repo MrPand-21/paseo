@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dropDirectoryForRow,
   dropHighlightRowRange,
+  pathAfterMove,
   planTreeMove,
   type DraggedTreeEntry,
 } from "./plan";
@@ -15,46 +16,89 @@ function folder(path: string): DraggedTreeEntry {
 }
 
 describe("planTreeMove", () => {
-  it("moves a file into another folder under its own name", () => {
-    expect(planTreeMove(file("README.md"), "docs")).toEqual({
-      kind: "move",
-      destinationPath: "docs/README.md",
+  describe.each([
+    { host: "a host that moves entries itself", hostMoves: true, via: "host" },
+    { host: "a host without a move request", hostMoves: false, via: "copy" },
+  ] as const)("on $host", ({ hostMoves, via }) => {
+    it("moves a file into another folder under its own name", () => {
+      expect(planTreeMove(file("README.md"), "docs", hostMoves)).toEqual({
+        kind: "move",
+        via,
+        destinationPath: "docs/README.md",
+      });
+      expect(planTreeMove(file("src/app/layout.tsx"), "src/ui", hostMoves)).toEqual({
+        kind: "move",
+        via,
+        destinationPath: "src/ui/layout.tsx",
+      });
     });
-    expect(planTreeMove(file("src/app/layout.tsx"), "src/ui")).toEqual({
-      kind: "move",
-      destinationPath: "src/ui/layout.tsx",
+
+    it("moves a nested file to the workspace root", () => {
+      expect(planTreeMove(file("src/total.ts"), ".", hostMoves)).toEqual({
+        kind: "move",
+        via,
+        destinationPath: "total.ts",
+      });
+    });
+
+    it("does nothing when the file is dropped on the folder it is already in", () => {
+      expect(planTreeMove(file("src/total.ts"), "src", hostMoves)).toEqual({ kind: "none" });
+      expect(planTreeMove(file("README.md"), ".", hostMoves)).toEqual({ kind: "none" });
+    });
+
+    it("refuses a folder dropped on itself or on one of its descendants", () => {
+      expect(planTreeMove(folder("src"), "src", hostMoves)).toEqual({ kind: "none" });
+      expect(planTreeMove(folder("src"), "src/nested", hostMoves)).toEqual({ kind: "none" });
+      expect(planTreeMove(folder("src"), "src/nested/deep", hostMoves)).toEqual({ kind: "none" });
+    });
+
+    it("does nothing when a folder is dropped on its current parent", () => {
+      expect(planTreeMove(folder("src/nested"), "src", hostMoves)).toEqual({ kind: "none" });
     });
   });
 
-  it("moves a nested file to the workspace root", () => {
-    expect(planTreeMove(file("src/total.ts"), ".")).toEqual({
+  it("reports a folder aimed at another folder as unsupported when the host cannot move it", () => {
+    expect(planTreeMove(folder("src/nested"), "docs", false)).toEqual({
+      kind: "folder-unsupported",
+    });
+    expect(planTreeMove(folder("src/nested"), ".", false)).toEqual({ kind: "folder-unsupported" });
+    // A sibling with a shared name prefix is not a descendant.
+    expect(planTreeMove(folder("src"), "src-old", false)).toEqual({ kind: "folder-unsupported" });
+  });
+
+  it("moves a folder into another folder when the host can move it", () => {
+    expect(planTreeMove(folder("src/nested"), "docs", true)).toEqual({
       kind: "move",
-      destinationPath: "total.ts",
+      via: "host",
+      destinationPath: "docs/nested",
+    });
+    expect(planTreeMove(folder("src/nested"), ".", true)).toEqual({
+      kind: "move",
+      via: "host",
+      destinationPath: "nested",
+    });
+    expect(planTreeMove(folder("src"), "src-old", true)).toEqual({
+      kind: "move",
+      via: "host",
+      destinationPath: "src-old/src",
     });
   });
+});
 
-  it("does nothing when the file is dropped on the folder it is already in", () => {
-    expect(planTreeMove(file("src/total.ts"), "src")).toEqual({ kind: "none" });
-    expect(planTreeMove(file("README.md"), ".")).toEqual({ kind: "none" });
+describe("pathAfterMove", () => {
+  it("carries the moved entry and everything under it to the new place", () => {
+    expect(pathAfterMove("src/nested", "src/nested", "docs/nested")).toBe("docs/nested");
+    expect(pathAfterMove("src/nested/deep.ts", "src/nested", "docs/nested")).toBe(
+      "docs/nested/deep.ts",
+    );
+    expect(pathAfterMove("src/nested/a/b.ts", "src/nested", "nested")).toBe("nested/a/b.ts");
   });
 
-  it("refuses a folder dropped on itself or on one of its descendants", () => {
-    expect(planTreeMove(folder("src"), "src")).toEqual({ kind: "none" });
-    expect(planTreeMove(folder("src"), "src/nested")).toEqual({ kind: "none" });
-    expect(planTreeMove(folder("src"), "src/nested/deep")).toEqual({ kind: "none" });
-  });
-
-  it("does nothing when a folder is dropped on its current parent", () => {
-    expect(planTreeMove(folder("src/nested"), "src")).toEqual({ kind: "none" });
-  });
-
-  it("does not treat a sibling with a shared name prefix as a descendant", () => {
-    expect(planTreeMove(folder("src"), "src-old")).toEqual({ kind: "folder-unsupported" });
-  });
-
-  it("reports a folder aimed at another folder as unsupported", () => {
-    expect(planTreeMove(folder("src/nested"), "docs")).toEqual({ kind: "folder-unsupported" });
-    expect(planTreeMove(folder("src/nested"), ".")).toEqual({ kind: "folder-unsupported" });
+  it("leaves a path outside the moved entry where it is", () => {
+    expect(pathAfterMove("src/total.ts", "src/nested", "docs/nested")).toBe("src/total.ts");
+    expect(pathAfterMove("src/nested-old/a.ts", "src/nested", "docs/nested")).toBe(
+      "src/nested-old/a.ts",
+    );
   });
 });
 

@@ -16,13 +16,15 @@ import { useWorkspaceScreenModel } from "@/workspace/context";
 import {
   dropDirectoryForRow,
   dropHighlightRowRange,
+  pathAfterMove,
   planTreeMove,
   type DraggedTreeEntry,
 } from "./plan";
 import {
   MAX_DROP_FILE_BYTES,
+  moveExplorerEntryOnHost,
   moveExplorerFile,
-  writeNewExplorerFile,
+  writeDroppedFile,
   type ExplorerTransferResult,
 } from "./transfer";
 import type { FileTreeDropRow, FileTreeDropTargetProps } from "./target.types";
@@ -117,6 +119,12 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
     workspaceRoot,
   });
   const refreshFilterResults = useRefreshFileFilterResults(workspace.serverId);
+  const hostMoves = useSessionStore(
+    (state) => state.sessions[workspace.serverId]?.serverInfo?.features?.plaionFileMove === true,
+  );
+  const hostImports = useSessionStore(
+    (state) => state.sessions[workspace.serverId]?.serverInfo?.features?.plaionFileImport === true,
+  );
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const layerRef = useCallback((node: NativeView | null) => {
     setLayer(node as unknown as HTMLElement | null);
@@ -135,23 +143,41 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
     }
   };
 
-  const moveEntry = async (entry: DraggedTreeEntry, directory: string) => {
+  const moveEntry = async (entry: DraggedTreeEntry, directory: string, via: "host" | "copy") => {
     if (!client) {
       return;
     }
-    const result: ExplorerTransferResult =
-      entry.size > MAX_DROP_FILE_BYTES
-        ? { status: "too-large" }
-        : await moveExplorerFile(client, { cwd: workspaceRoot, path: entry.path, directory });
+    const move = { cwd: workspaceRoot, path: entry.path, directory };
+    let result: ExplorerTransferResult;
+    if (via === "host") {
+      result = await moveExplorerEntryOnHost(client, move);
+    } else if (entry.size > MAX_DROP_FILE_BYTES) {
+      result = { status: "too-large" };
+    } else {
+      result = await moveExplorerFile(client, move);
+    }
     if (result.status !== "ok") {
       toast.error(describeFailure(entry.name, result));
       return;
     }
+    const follow = (path: string) => pathAfterMove(path, entry.path, result.path);
     const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[workspace.key];
     for (const tab of layout ? collectAllTabs(layout.root) : []) {
-      if (tab.target.kind === "file" && tab.target.path === entry.path) {
-        commands.tabs.replace(tab.tabId, { ...tab.target, path: result.path });
+      if (tab.target.kind === "file" && follow(tab.target.path) !== tab.target.path) {
+        commands.tabs.replace(tab.tabId, { ...tab.target, path: follow(tab.target.path) });
       }
+    }
+    if (entry.kind === "directory") {
+      const panels = usePanelStore.getState();
+      const expanded = selectExpandedPathsForWorkspace(panels, workspace) ?? [];
+      panels.setExpandedPathsForWorkspace(workspace, (paths) => paths.map(follow));
+      await Promise.all(
+        expanded
+          .filter((path) => follow(path) !== path)
+          .map((path) =>
+            requestDirectoryListing(follow(path), { recordHistory: false, setCurrentPath: false }),
+          ),
+      );
     }
     await requestDirectoryListing(parentExplorerPath(entry.path), {
       recordHistory: false,
@@ -173,15 +199,17 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
     }
     let firstCopiedPath: string | null = null;
     for (const file of dropped.files) {
-      const result: ExplorerTransferResult =
-        file.size > MAX_DROP_FILE_BYTES
-          ? { status: "too-large" }
-          : await writeNewExplorerFile(client, {
-              cwd: workspaceRoot,
-              directory,
-              name: file.name,
-              bytes: new Uint8Array(await file.arrayBuffer()),
-            });
+      const result = await writeDroppedFile(client, {
+        cwd: workspaceRoot,
+        directory,
+        hostImports,
+        file: {
+          name: file.name,
+          size: file.size,
+          mimeType: file.type,
+          readBytes: async () => new Uint8Array(await file.arrayBuffer()),
+        },
+      });
       if (result.status === "ok") {
         firstCopiedPath ??= result.path;
       } else {
@@ -203,6 +231,7 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
   const handlers = {
     rows,
     rowPaths,
+    hostMoves,
     moveEntry,
     copyDroppedFiles,
     revealDirectory,
@@ -275,7 +304,7 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
         return { directory, internal };
       }
       // A marked drag with no remembered entry started in another window or another tree.
-      if (!dragged || planTreeMove(dragged, directory).kind === "none") {
+      if (!dragged || planTreeMove(dragged, directory, latest.current.hostMoves).kind === "none") {
         return null;
       }
       return { directory, internal };
@@ -360,14 +389,18 @@ function FileTreeDropLayer({ workspace, workspaceRoot, rows }: FileTreeDropTarge
       if (busy || !event.dataTransfer) {
         return;
       }
+      const plan =
+        drop.internal && entry
+          ? planTreeMove(entry, drop.directory, latest.current.hostMoves)
+          : null;
       let work: Promise<void>;
       if (!drop.internal) {
         work = latest.current.copyDroppedFiles(
           readDroppedFiles(event.dataTransfer),
           drop.directory,
         );
-      } else if (entry && planTreeMove(entry, drop.directory).kind === "move") {
-        work = latest.current.moveEntry(entry, drop.directory);
+      } else if (entry && plan?.kind === "move") {
+        work = latest.current.moveEntry(entry, drop.directory, plan.via);
       } else {
         latest.current.toast.error(
           latest.current.t("workspace.fileExplorer.drop.folderMoveUnsupported"),

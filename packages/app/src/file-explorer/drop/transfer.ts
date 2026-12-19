@@ -31,6 +31,26 @@ export interface ExplorerTransferClient {
   }): Promise<{ status: "written" } | { status: "conflict" } | { status: "error"; error: string }>;
 }
 
+/** The requests a Plaion host adds. Each is sent only to a host that advertises it. */
+export interface HostTransferClient {
+  movePlaionFileEntry(input: {
+    cwd: string;
+    path: string;
+    destinationDirectory: string;
+  }): Promise<{ success: boolean; path: string | null; error: string | null }>;
+  uploadFile(input: {
+    fileName: string;
+    mimeType: string;
+    bytes: Uint8Array;
+  }): Promise<{ file: { id: string } | null; error: string | null }>;
+  importPlaionUploadedFile(input: {
+    cwd: string;
+    directory: string;
+    name: string;
+    uploadId: string;
+  }): Promise<{ success: boolean; path: string | null; error: string | null }>;
+}
+
 export type ExplorerTransferResult =
   | { status: "ok"; path: string }
   | { status: "too-large" }
@@ -163,6 +183,85 @@ export async function moveExplorerFile(
       return { status: "error", error: deleted.error };
     }
     return { status: "ok", path: written.path };
+  } catch (cause) {
+    return { status: "error", error: errorMessage(cause) };
+  }
+}
+
+function hostResult(response: {
+  success: boolean;
+  path: string | null;
+  error: string | null;
+}): ExplorerTransferResult {
+  return response.success && response.path
+    ? { status: "ok", path: response.path }
+    : { status: "error", error: response.error };
+}
+
+/**
+ * Moves the file or folder at `path` into `directory` with the host's own move request. The host
+ * renames the entry, so its size, permissions, links, and a folder's contents stay as they were.
+ */
+export async function moveExplorerEntryOnHost(
+  client: Pick<HostTransferClient, "movePlaionFileEntry">,
+  input: { cwd: string; path: string; directory: string },
+): Promise<ExplorerTransferResult> {
+  try {
+    return hostResult(
+      await client.movePlaionFileEntry({
+        cwd: input.cwd,
+        path: input.path,
+        destinationDirectory: input.directory,
+      }),
+    );
+  } catch (cause) {
+    return { status: "error", error: errorMessage(cause) };
+  }
+}
+
+/** A file dragged in from outside the app. `readBytes` is called at most once. */
+export interface DroppedFile {
+  name: string;
+  size: number;
+  mimeType: string;
+  readBytes(): Promise<Uint8Array>;
+}
+
+/**
+ * Writes a dropped file to `name` in `directory`. A file within the write limit goes through the
+ * write request every host has. A larger one is uploaded and then placed by the host, which only
+ * a host that advertises `server_info.features.plaionFileImport` (`hostImports`) can do.
+ */
+export async function writeDroppedFile(
+  client: ExplorerTransferClient &
+    Pick<HostTransferClient, "uploadFile" | "importPlaionUploadedFile">,
+  input: { cwd: string; directory: string; file: DroppedFile; hostImports: boolean },
+): Promise<ExplorerTransferResult> {
+  const { cwd, directory, file, hostImports } = input;
+  try {
+    if (file.size <= MAX_DROP_FILE_BYTES) {
+      const bytes = await file.readBytes();
+      return await writeNewExplorerFile(client, { cwd, directory, name: file.name, bytes });
+    }
+    if (!hostImports) {
+      return { status: "too-large" };
+    }
+    const upload = await client.uploadFile({
+      fileName: file.name,
+      mimeType: file.mimeType || "application/octet-stream",
+      bytes: await file.readBytes(),
+    });
+    if (!upload.file) {
+      return { status: "error", error: upload.error };
+    }
+    return hostResult(
+      await client.importPlaionUploadedFile({
+        cwd,
+        directory,
+        name: file.name,
+        uploadId: upload.file.id,
+      }),
+    );
   } catch (cause) {
     return { status: "error", error: errorMessage(cause) };
   }

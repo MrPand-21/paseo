@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
+import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-gate";
 import {
   expandFolder,
   expectFileTabOpen,
@@ -14,6 +16,7 @@ import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-cli
 
 const MID_DRAG_SCREENSHOT = "fork-files-dnd-mid-drag.png";
 const ONE_MEBIBYTE = 1024 * 1024;
+const LARGE_FILE_BYTES = 3 * ONE_MEBIBYTE + 17;
 
 let workspace: SeededWorkspace;
 
@@ -88,7 +91,21 @@ async function dragAndDrop(page: Page, source: Locator, target: Locator): Promis
 
 interface OutsideFile {
   name: string;
-  bytes: number[];
+  /** The bytes themselves, or a length to fill with `patternByte`. */
+  bytes: number[] | { length: number };
+}
+
+/** A byte for each offset that never repeats on a chunk boundary, so a misplaced chunk shows. */
+function patternByte(index: number): number {
+  return (index * 31 + (index >> 8)) % 251;
+}
+
+function patternBytes(length: number): Buffer {
+  return Buffer.from(Uint8Array.from({ length }, (_, index) => patternByte(index)));
+}
+
+function sha256(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
 /** Drops files the way a drag from the operating system's file manager delivers them. */
@@ -96,7 +113,13 @@ async function dropFromOutside(page: Page, target: Locator, files: OutsideFile[]
   const dataTransfer = await page.evaluateHandle((entries) => {
     const transfer = new DataTransfer();
     for (const entry of entries) {
-      transfer.items.add(new File([new Uint8Array(entry.bytes)], entry.name));
+      const bytes = Array.isArray(entry.bytes)
+        ? new Uint8Array(entry.bytes)
+        : Uint8Array.from(
+            { length: entry.bytes.length },
+            (_, index) => (index * 31 + (index >> 8)) % 251,
+          );
+      transfer.items.add(new File([bytes], entry.name));
     }
     return transfer;
   }, files);
@@ -209,13 +232,137 @@ test("files dropped from outside are written into the folder they land on", asyn
     await expect(treeRow(page, "CHANGELOG.md")).toBeVisible();
     expect(await readFile(onDisk("CHANGELOG.md"), "utf8")).toBe("# Changes\n");
   });
+});
 
-  await test.step("a file over the size limit is refused and named", async () => {
-    await dropFromOutside(page, treeRow(page, "src"), [
-      { name: "huge.bin", bytes: Array.from({ length: ONE_MEBIBYTE + 1 }, () => 7) },
+test("a file over 1 MiB dropped from outside lands intact", async ({ page }) => {
+  const gate = await installDaemonWebSocketGate(page);
+  const expected = patternBytes(LARGE_FILE_BYTES);
+  await openTree(page);
+
+  await dropFromOutside(page, treeRow(page, "src"), [
+    { name: "huge.bin", bytes: { length: LARGE_FILE_BYTES } },
+  ]);
+
+  await expect(treeRow(page, "huge.bin")).toBeVisible({ timeout: 30_000 });
+  const written = await readFile(onDisk("src/huge.bin"));
+  expect(written.byteLength).toBe(LARGE_FILE_BYTES);
+  expect(sha256(written)).toBe(sha256(expected));
+  await expect(toast(page)).toHaveCount(0);
+
+  await test.step("it went through the upload and the host's import request", async () => {
+    expect(gate.getClientRequestCount("file.upload.request")).toBe(1);
+    expect(gate.getClientRequests("plaion.fs.entry.import.request")).toMatchObject([
+      { type: "plaion.fs.entry.import.request" },
     ]);
-    await expect(toast(page)).toHaveText('"huge.bin" is over the 1 MB limit for drag and drop.');
-    expect(existsSync(onDisk("src/huge.bin"))).toBe(false);
+    expect(gate.getClientRequestCount("fs.file.write.request")).toBe(0);
+  });
+
+  await test.step("a second drop of the same name is refused and the file stays", async () => {
+    await dropFromOutside(page, treeRow(page, "src"), [
+      { name: "huge.bin", bytes: { length: ONE_MEBIBYTE + 1 } },
+    ]);
+    await expect(toast(page)).toHaveText('"huge.bin" already exists');
+    expect(sha256(await readFile(onDisk("src/huge.bin")))).toBe(sha256(expected));
+  });
+});
+
+test("a file over 1 MiB moves, and keeps its permissions", async ({ page }) => {
+  const gate = await installDaemonWebSocketGate(page);
+  const bytes = patternBytes(LARGE_FILE_BYTES);
+  await writeFile(onDisk("src/big.bin"), bytes);
+  await chmod(onDisk("src/big.bin"), 0o755);
+  await openTree(page);
+  await expandFolder(page, "src");
+
+  await dragAndDrop(page, treeRow(page, "big.bin"), treeRow(page, "docs"));
+
+  await expect(treeRowNames(page)).toHaveText([
+    "docs",
+    "big.bin",
+    "guide.md",
+    "README.md",
+    "src",
+    "nested",
+    "total.ts",
+    "package.json",
+    "README.md",
+  ]);
+  expect(existsSync(onDisk("src/big.bin"))).toBe(false);
+  expect(sha256(await readFile(onDisk("docs/big.bin")))).toBe(sha256(bytes));
+  // Only a rename on the host keeps the mode: a file written again would be 0644.
+  expect((await stat(onDisk("docs/big.bin"))).mode & 0o777).toBe(0o755);
+  expect(gate.getClientRequests("plaion.fs.entry.move.request")).toMatchObject([
+    { path: "src/big.bin", destinationDirectory: "docs" },
+  ]);
+  expect(gate.getClientRequestCount("fs.entry.create.request")).toBe(0);
+  expect(gate.getClientRequestCount("fs.entry.delete.request")).toBe(0);
+});
+
+test("a folder dragged onto a folder moves with its contents and its open tab follows", async ({
+  page,
+}) => {
+  const gate = await installDaemonWebSocketGate(page);
+  await openTree(page);
+  await expandFolder(page, "src");
+  await expandFolder(page, "nested");
+  await expect(treeRowNames(page)).toHaveText([
+    "docs",
+    "src",
+    "nested",
+    "deep.ts",
+    "total.ts",
+    "package.json",
+    "README.md",
+  ]);
+  await openFileFromExplorer(page, "deep.ts");
+  await expectFileTabOpen(page, "src/nested/deep.ts");
+
+  await dragAndDrop(page, treeRow(page, "nested"), treeRow(page, "docs"));
+
+  await test.step("the folder is under its new parent, still open", async () => {
+    await expect(treeRowNames(page)).toHaveText([
+      "docs",
+      "nested",
+      "deep.ts",
+      "guide.md",
+      "README.md",
+      "src",
+      "total.ts",
+      "package.json",
+      "README.md",
+    ]);
+    expect(await readFile(onDisk("docs/nested/deep.ts"), "utf8")).toBe(
+      "export const deep = true;\n",
+    );
+    expect(existsSync(onDisk("src/nested"))).toBe(false);
+    await expect(toast(page)).toHaveCount(0);
+  });
+
+  await test.step("the open tab now shows the file at its new path", async () => {
+    const openFiles = page.getByTestId("file-explorer-open-files").filter({ visible: true });
+    await expect(
+      openFiles.getByTestId("file-explorer-open-file-docs/nested/deep.ts"),
+    ).toBeVisible();
+    await expect(openFiles.getByTestId("file-explorer-open-file-src/nested/deep.ts")).toHaveCount(
+      0,
+    );
+    await expect(page.getByTestId("workspace-pane-main")).toContainText(
+      "export const deep = true;",
+    );
+  });
+
+  await test.step("the host moved it with one request", async () => {
+    expect(gate.getClientRequests("plaion.fs.entry.move.request")).toMatchObject([
+      { path: "src/nested", destinationDirectory: "docs" },
+    ]);
+  });
+
+  await test.step("a folder whose name is taken stays where it was", async () => {
+    await mkdir(onDisk("src/nested"));
+    await dragAndDrop(page, treeRow(page, "nested"), treeRow(page, "src"));
+    await expect(toast(page)).toHaveText('"nested" already exists');
+    expect(existsSync(onDisk("docs/nested/deep.ts"))).toBe(true);
+    expect(await readdir(onDisk("src/nested"))).toEqual([]);
   });
 });
 
@@ -260,23 +407,6 @@ test("a drop never overwrites a name that is taken, and a folder never enters it
       "export const deep = true;\n",
     );
     expect(await readFile(onDisk("src/total.ts"), "utf8")).toBe("export const total = 1;\n");
-  });
-
-  await test.step("a folder aimed at another folder is refused with the reason", async () => {
-    await dragAndDrop(page, treeRow(page, "nested"), treeRow(page, "docs"));
-    await expect(toast(page)).toHaveText("Folders can't be moved by dragging yet.");
-    expect(existsSync(onDisk("docs/nested"))).toBe(false);
-    expect(await readFile(onDisk("src/nested/deep.ts"), "utf8")).toBe(
-      "export const deep = true;\n",
-    );
-    await expect(treeRowNames(page)).toHaveText([
-      "docs",
-      "src",
-      "nested",
-      "total.ts",
-      "package.json",
-      "README.md",
-    ]);
   });
 });
 
