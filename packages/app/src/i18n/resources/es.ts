@@ -696,6 +696,7 @@ export const es: TranslationResources = {
         hideHiddenFiles: "Ocultar archivos ocultos",
         showHiddenFiles: "Mostrar archivos ocultos",
       },
+      openFiles: "Archivos abiertos",
       empty: {
         noFiles: "Sin archivos",
         noVisibleFiles: "No hay archivos visibles",

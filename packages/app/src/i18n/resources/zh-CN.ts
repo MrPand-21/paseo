@@ -690,6 +690,7 @@ export const zhCN: TranslationResources = {
         hideHiddenFiles: "隐藏隐藏文件",
         showHiddenFiles: "显示隐藏文件",
       },
+      openFiles: "打开的文件",
       empty: {
         noFiles: "没有文件",
         noVisibleFiles: "没有可见文件",

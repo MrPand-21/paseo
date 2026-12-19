@@ -689,6 +689,7 @@ export const en = {
         hideHiddenFiles: "Hide hidden files",
         showHiddenFiles: "Show hidden files",
       },
+      openFiles: "Open files",
       empty: {
         noFiles: "No files",
         noVisibleFiles: "No visible files",

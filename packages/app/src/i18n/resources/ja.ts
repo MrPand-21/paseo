@@ -696,6 +696,7 @@ export const ja: TranslationResources = {
         hideHiddenFiles: "隠しファイルを非表示",
         showHiddenFiles: "隠しファイルを表示",
       },
+      openFiles: "開いているファイル",
       empty: {
         noFiles: "ファイルなし",
         noVisibleFiles: "表示可能なファイルなし",

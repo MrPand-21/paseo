@@ -695,6 +695,7 @@ export const ptBR: TranslationResources = {
         hideHiddenFiles: "Ocultar arquivos ocultos",
         showHiddenFiles: "Mostrar arquivos ocultos",
       },
+      openFiles: "Arquivos abertos",
       empty: {
         noFiles: "Nenhum arquivo",
         noVisibleFiles: "Nenhum arquivo visível",

@@ -65,6 +65,7 @@ import type {
 import { useSessionStore } from "@/stores/session-store";
 import { useHostRuntimeClient, useHostRuntimeConnectionStatus } from "@/runtime/host-runtime";
 import { FileActionsContextMenuContent } from "@/components/file-actions-menu";
+import { FileExplorerOpenFiles } from "@/components/file-explorer-open-files";
 import { ContextMenu, ContextMenuTrigger, useContextMenu } from "@/components/ui/context-menu";
 import { useFileExplorerActions } from "@/hooks/use-file-explorer-actions";
 import {
@@ -1369,6 +1370,7 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
 
   return (
     <View style={[styles.treePane, styles.treePaneFill]}>
+      <FileExplorerOpenFiles />
       <PaneContentToolbar
         style={[
           styles.paneHeader,

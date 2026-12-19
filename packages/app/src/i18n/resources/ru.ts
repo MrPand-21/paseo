@@ -698,6 +698,7 @@ export const ru: TranslationResources = {
         hideHiddenFiles: "Скрыть скрытые файлы",
         showHiddenFiles: "Показать скрытые файлы",
       },
+      openFiles: "Открытые файлы",
       empty: {
         noFiles: "Нет файлов",
         noVisibleFiles: "Нет видимых файлов",
