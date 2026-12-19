@@ -179,6 +179,11 @@ import {
   PlaionCommitRecapResponseSchema,
 } from "./plaion/ai.js";
 import {
+  PlaionConnectionsFeatureFlags,
+  PlaionConnectionsListRequestSchema,
+  PlaionConnectionsListResponseSchema,
+} from "./plaion/connections.js";
+import {
   PlaionComposerSuggestNextMessageRequestSchema,
   PlaionComposerSuggestNextMessageResponseSchema,
 } from "./plaion/rpc-schemas.js";
@@ -4324,6 +4329,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   PlaionFileEntryMoveRequestSchema,
   PlaionFileEntryImportRequestSchema,
   PlaionCommitRecapRequestSchema,
+  PlaionConnectionsListRequestSchema,
   PlaionSearchRequestSchema,
   ClearAgentAttentionMessageSchema,
   ClientHeartbeatMessageSchema,
@@ -4840,6 +4846,7 @@ export const ServerInfoStatusPayloadSchema = z
         fsEntryOps: z.boolean().optional(),
         ...PlaionFileFeatureFlags,
         ...PlaionAiFeatureFlags,
+        ...PlaionConnectionsFeatureFlags,
         ...PlaionSearchFeatureFlags,
         // COMPAT(fsEntryDuplicate): added in v0.3.0, remove gate after 2027-02-09.
         fsEntryDuplicate: z.boolean().optional(),
@@ -8889,6 +8896,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   PlaionFileEntryMoveResponseSchema,
   PlaionFileEntryImportResponseSchema,
   PlaionCommitRecapResponseSchema,
+  PlaionConnectionsListResponseSchema,
   PlaionSearchResponseSchema,
   ListProviderModelsResponseMessageSchema,
   ListProviderModesResponseMessageSchema,
