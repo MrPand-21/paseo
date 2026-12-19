@@ -49,6 +49,7 @@ import {
   resolveGroupSizes,
   resolveMainSplitTree,
   resolveRequestedSplitSizes,
+  seedExplorerSearchTabInLayout,
   setPaneHiddenInLayout,
   setTabStateInLayout,
   selectTabInPaneInLayout,
@@ -265,7 +266,7 @@ interface WorkspaceFocusRestorationState {
 const MAX_TREE_DEPTH = 5;
 
 const LEGACY_EXPLORER_SIDEBAR_REFERENCE_WIDTH = 1440;
-const WORKSPACE_LAYOUT_PERSIST_VERSION = 2;
+const WORKSPACE_LAYOUT_PERSIST_VERSION = 3;
 type WorkspaceLayoutPersistedState = z.infer<typeof WorkspaceLayoutPersistedStateSchema>;
 
 function convertLegacyExplorerSidebarRatios(
@@ -384,6 +385,7 @@ function migrateVersionOneWorkspaceLayout(input: {
   const preservedTabs = collectAllTabs(strippedLayout.root).filter(
     (tab) =>
       legacyExplorerPane.tabIds.includes(tab.tabId) &&
+      tab.target.kind !== "search" &&
       tab.target.kind !== "files" &&
       tab.target.kind !== "changes_tree",
   );
@@ -418,37 +420,52 @@ function migrateVersionOneWorkspaceLayout(input: {
   };
 }
 
+/** v3 added the Search tab and made Files the Explorer tab that shows first. */
+function seedExplorerSearchTab(
+  state: WorkspaceLayoutPersistedState,
+): WorkspaceLayoutPersistedState {
+  const layoutByWorkspace: Record<string, WorkspaceLayout> = {};
+  for (const [workspaceKey, layout] of Object.entries(state.layoutByWorkspace)) {
+    layoutByWorkspace[workspaceKey] = seedExplorerSearchTabInLayout(
+      layout,
+      resolveExplorerSidebarPaneId(
+        layout,
+        state.explorerSidebarPaneIdByWorkspace?.[workspaceKey] ??
+          state.explorerPaneIdByWorkspace?.[workspaceKey],
+      ),
+    );
+  }
+  return { ...state, layoutByWorkspace };
+}
+
 function migrateWorkspaceLayoutPersistedState(
   persistedState: unknown,
   version: number,
   ids: WorkspaceLayoutIdSource,
 ): z.infer<typeof WorkspaceLayoutPersistedStateSchema> {
   const result = WorkspaceLayoutPersistedStateSchema.safeParse(persistedState);
-  if (!result.success || version >= WORKSPACE_LAYOUT_PERSIST_VERSION) {
-    return result.success ? result.data : { layoutByWorkspace: {} };
+  if (!result.success) {
+    return { layoutByWorkspace: {} };
   }
-
-  const layoutByWorkspace: Record<string, WorkspaceLayout> = {};
-  const explorerPaneIdByWorkspace: Record<string, string | null> = {};
-  const sidePaneIdByWorkspace = { ...result.data.sidePaneIdByWorkspace };
-  for (const [workspaceKey, layout] of Object.entries(result.data.layoutByWorkspace)) {
-    const migrated = migrateVersionOneWorkspaceLayout({
-      layout,
-      legacyExplorerPaneId: result.data.explorerPaneIdByWorkspace?.[workspaceKey],
-      rememberedSidePaneId: result.data.sidePaneIdByWorkspace?.[workspaceKey],
-      ids,
-    });
-    layoutByWorkspace[workspaceKey] = migrated.layout;
-    explorerPaneIdByWorkspace[workspaceKey] = migrated.explorerPaneId;
-    sidePaneIdByWorkspace[workspaceKey] = migrated.sidePaneId;
+  let state: WorkspaceLayoutPersistedState = result.data;
+  if (version < 2) {
+    const layoutByWorkspace: Record<string, WorkspaceLayout> = {};
+    const explorerPaneIdByWorkspace: Record<string, string | null> = {};
+    const sidePaneIdByWorkspace = { ...state.sidePaneIdByWorkspace };
+    for (const [workspaceKey, layout] of Object.entries(state.layoutByWorkspace)) {
+      const migrated = migrateVersionOneWorkspaceLayout({
+        layout,
+        legacyExplorerPaneId: state.explorerPaneIdByWorkspace?.[workspaceKey],
+        rememberedSidePaneId: state.sidePaneIdByWorkspace?.[workspaceKey],
+        ids,
+      });
+      layoutByWorkspace[workspaceKey] = migrated.layout;
+      explorerPaneIdByWorkspace[workspaceKey] = migrated.explorerPaneId;
+      sidePaneIdByWorkspace[workspaceKey] = migrated.sidePaneId;
+    }
+    state = { ...state, layoutByWorkspace, explorerPaneIdByWorkspace, sidePaneIdByWorkspace };
   }
-
-  return {
-    ...result.data,
-    layoutByWorkspace,
-    explorerPaneIdByWorkspace,
-    sidePaneIdByWorkspace,
-  };
+  return version < 3 ? seedExplorerSearchTab(state) : state;
 }
 
 function trimNonEmpty(value: string | null | undefined): string | null {

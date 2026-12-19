@@ -74,7 +74,7 @@ export interface WorkspaceTabClosePorts {
 }
 
 /** Which neighbours of a tab are being closed together; picks the prompt's title. */
-export type BulkCloseScope = "left" | "right" | "others";
+export type BulkCloseScope = "left" | "right" | "others" | "files";
 
 export type ClosingWorkspaceTabs = Readonly<Record<string, ReadonlySet<string> | undefined>>;
 
@@ -94,6 +94,10 @@ const BULK_CLOSE_PROMPTS = {
   pane: {
     titleKey: "workspace.tabs.confirmations.closePaneTitle",
     logLabel: "from pane close",
+  },
+  files: {
+    titleKey: "workspace.tabs.confirmations.closeAllFilesTitle",
+    logLabel: "from close all files",
   },
 } as const;
 
@@ -720,16 +724,20 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
         getWorkspacePanelAttributes(workspaceKey, tab.tabId).modified,
     ).length;
     const message = buildBulkCloseConfirmationMessage(groups, BULK_CLOSE_LABELS);
-    const confirmed = await ports.confirm({
-      title: i18n.t(titleKey),
-      message:
-        modifiedCount > 0
-          ? `${message}\n\n${i18n.t("workspace.tabs.confirmations.bulkUnsaved", { count: modifiedCount })}`
-          : message,
-      confirmLabel: i18n.t("workspace.tabs.confirmations.close"),
-      cancelLabel: i18n.t("workspace.tabs.confirmations.cancel"),
-      destructive: true,
-    });
+    // Close all files asks only when a file has unsaved edits to lose.
+    const needsPrompt = prompt !== "files" || modifiedCount > 0;
+    const confirmed =
+      !needsPrompt ||
+      (await ports.confirm({
+        title: i18n.t(titleKey),
+        message:
+          modifiedCount > 0
+            ? `${message}\n\n${i18n.t("workspace.tabs.confirmations.bulkUnsaved", { count: modifiedCount })}`
+            : message,
+        confirmLabel: i18n.t("workspace.tabs.confirmations.close"),
+        cancelLabel: i18n.t("workspace.tabs.confirmations.cancel"),
+        destructive: true,
+      }));
     if (!confirmed) {
       return false;
     }

@@ -61,6 +61,8 @@ export function readTabTitle({ serverId, workspaceId, target }: TabTitleInput): 
       return i18n.t("panels.diff.changesLabel");
     case "files":
       return i18n.t("panels.files.label");
+    case "search":
+      return i18n.t("panels.search.label");
     case "pull_request":
       return readPullRequestTitle(serverId, workspaceId);
     case "file":

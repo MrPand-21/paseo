@@ -697,6 +697,23 @@ export const es: TranslationResources = {
         showHiddenFiles: "Mostrar archivos ocultos",
       },
       openFiles: "Archivos abiertos",
+      closeAll: "Cerrar todo",
+      search: {
+        placeholder: "Buscar",
+        matchCase: "Coincidir mayúsculas y minúsculas",
+        wholeWord: "Coincidir palabra completa",
+        regex: "Usar expresión regular",
+        scopeFile: "Archivo actual",
+        scopeRepository: "Repositorio",
+        summary: "{{matches}} coincidencias en {{files}} archivos",
+        truncated: "Se muestran las primeras {{limit}} coincidencias. Acota la búsqueda para ver el resto.",
+        noMatches: "Sin resultados",
+        noMatchesInFile: "Sin resultados en este archivo",
+        noFile: "Abre un archivo para buscar en él",
+        unsupported: "La búsqueda requiere un daemon más reciente",
+        invalidRegex: "Expresión regular no válida",
+        failed: "La búsqueda falló",
+      },
       drop: {
         tooLarge: '"{{name}}" supera el límite de {{limit}} para arrastrar y soltar.',
         sourceChanged: '"{{name}}" cambió durante el traslado y se quedó donde estaba.',
@@ -899,6 +916,7 @@ export const es: TranslationResources = {
         splitDown: "Dividir panel hacia abajo",
         changes: "Cambios",
         files: "Archivos",
+        search: "Buscar",
         pullRequest: "Solicitud de extracción",
         terminalProfilesMenu: "Terminal profiles",
         editTerminalProfiles: "Edit profiles",
@@ -947,6 +965,7 @@ export const es: TranslationResources = {
         closeTabsLeftTitle: "¿Cerrar pestañas a la izquierda?",
         closeTabsRightTitle: "¿Cerrar pestañas a la derecha?",
         closeOtherTabsTitle: "¿Cerrar otras pestañas?",
+        closeAllFilesTitle: "¿Cerrar todos los archivos abiertos?",
         bulk: {
           all: "Esto archivará los agentes{{agents}}, cerrará los terminales{{terminals}}y cerrará las pestañas{{tabs}}. Cualquier proceso en ejecución en una terminal cerrada se detendrá inmediatamente.",
           agentsAndTerminals:
@@ -2678,6 +2697,11 @@ export const es: TranslationResources = {
       subtitle: "Archivos del espacio de trabajo",
       tooltip: "Explorar archivos del espacio de trabajo",
       chooseFile: "Elige un archivo",
+    },
+    search: {
+      label: "Buscar",
+      subtitle: "Buscar en los archivos del espacio de trabajo",
+      tooltip: "Buscar en el espacio de trabajo",
     },
     pullRequest: {
       label: "Solicitud de extracción",

@@ -6791,6 +6791,24 @@ export class DaemonClientCore {
     });
   }
 
+  /** Send only to a host that advertises `server_info.features.plaionSearch`. */
+  async searchPlaionWorkspace(input: {
+    cwd: string;
+    query: string;
+    caseSensitive: boolean;
+    wholeWord: boolean;
+    regex: boolean;
+    path?: string;
+    searchId: string;
+    signal?: AbortSignal;
+  }): Promise<CorrelatedResponsePayload<"plaion.search.response">> {
+    const { signal, ...message } = input;
+    return this.sendNamespacedCorrelatedSessionRequest<"plaion.search.response">({
+      message: { type: "plaion.search.request", ...message },
+      signal,
+    });
+  }
+
   async duplicateFileEntry(input: {
     cwd: string;
     path: string;

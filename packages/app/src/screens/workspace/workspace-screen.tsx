@@ -15,6 +15,7 @@ import { useWorkspaceFileActions } from "@/workspace/file-actions";
 import { useWindowLayout, resolveWorkspaceActionPlacement } from "@/window-layout";
 import { revealWorkspaceTab } from "@/workspace-tabs/navigation";
 import { ExplorerSidebarDock } from "@/screens/workspace/explorer-sidebar";
+import { useExplorerSearchStore } from "@/components/explorer-search/store";
 import { ForgeShorthandProvider } from "@/git/forge-shorthand";
 import { ExplorerFrame } from "./explorer-sidebar/frame";
 import { WorkspaceTabDragScope } from "@/components/workspace-tab-drag-scope";
@@ -2318,6 +2319,14 @@ function WorkspaceScreenContent({
             view: "files",
           });
           return;
+        case "paseo/workspace.tab.target.search":
+          openExplorerSidebarView({
+            isCompact: isMobile,
+            workspaceKey,
+            view: "search",
+          });
+          useExplorerSearchStore.getState().requestFocus();
+          return;
         default:
           return DECLINED;
       }
@@ -2433,6 +2442,7 @@ function WorkspaceScreenContent({
       "paseo/workspace.tab.target.browser",
       "paseo/workspace.tab.target.changes",
       "paseo/workspace.tab.target.files",
+      "paseo/workspace.tab.target.search",
     ],
     handleWorkspaceDirectTargetAction,
     workspaceHandlerOptions,

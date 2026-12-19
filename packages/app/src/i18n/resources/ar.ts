@@ -699,6 +699,23 @@ export const ar: TranslationResources = {
         showHiddenFiles: "إظهار الملفات المخفية",
       },
       openFiles: "الملفات المفتوحة",
+      closeAll: "إغلاق الكل",
+      search: {
+        placeholder: "بحث",
+        matchCase: "مطابقة حالة الأحرف",
+        wholeWord: "مطابقة الكلمة بالكامل",
+        regex: "استخدام تعبير نمطي",
+        scopeFile: "الملف الحالي",
+        scopeRepository: "المستودع",
+        summary: "{{matches}} تطابق في {{files}} ملف",
+        truncated: "عرض أول {{limit}} تطابق. ضيّق البحث لرؤية الباقي.",
+        noMatches: "لا توجد نتائج",
+        noMatchesInFile: "لا توجد نتائج في هذا الملف",
+        noFile: "افتح ملفًا للبحث فيه",
+        unsupported: "يتطلب البحث إصدارًا أحدث من الخدمة",
+        invalidRegex: "تعبير نمطي غير صالح",
+        failed: "فشل البحث",
+      },
       drop: {
         tooLarge: 'يتجاوز "{{name}}" حد السحب والإفلات البالغ {{limit}}.',
         sourceChanged: 'تغيّر "{{name}}" أثناء النقل فبقي في مكانه.',
@@ -899,6 +916,7 @@ export const ar: TranslationResources = {
         splitDown: "تقسيم الجزء لأسفل",
         changes: "التغييرات",
         files: "الملفات",
+        search: "بحث",
         pullRequest: "طلب السحب",
         terminalProfilesMenu: "Terminal profiles",
         editTerminalProfiles: "Edit profiles",
@@ -946,6 +964,7 @@ export const ar: TranslationResources = {
         closeTabsLeftTitle: "هل تريد إغلاق علامات التبويب على اليسار؟",
         closeTabsRightTitle: "هل تريد إغلاق علامات التبويب على اليمين؟",
         closeOtherTabsTitle: "هل تريد إغلاق علامات التبويب الأخرى؟",
+        closeAllFilesTitle: "إغلاق جميع الملفات المفتوحة؟",
         bulk: {
           all: "سيؤدي هذا إلى أرشفة وكيل (وكلاء){{agents}}، وإغلاق محطة (محطات){{terminals}}، وإغلاق علامة (علامات) تبويب{{tabs}}. سيتم إيقاف أي عملية جارية في محطة مغلقة على الفور.",
           agentsAndTerminals:
@@ -2648,6 +2667,11 @@ export const ar: TranslationResources = {
       subtitle: "ملفات مساحة العمل",
       tooltip: "تصفح ملفات مساحة العمل",
       chooseFile: "اختر ملفًا",
+    },
+    search: {
+      label: "بحث",
+      subtitle: "البحث في ملفات مساحة العمل",
+      tooltip: "البحث في مساحة العمل",
     },
     pullRequest: {
       label: "طلب السحب",

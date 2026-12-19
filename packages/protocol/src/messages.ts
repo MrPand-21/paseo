@@ -407,6 +407,11 @@ import {
   PlaionFileEntryMoveResponseSchema,
   PlaionFileFeatureFlags,
 } from "./plaion/files.js";
+import {
+  PlaionSearchFeatureFlags,
+  PlaionSearchRequestSchema,
+  PlaionSearchResponseSchema,
+} from "./plaion/search.js";
 import type {
   AgentCapabilityFlags,
   AgentMetric,
@@ -4313,6 +4318,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   FileUploadRequestSchema,
   PlaionFileEntryMoveRequestSchema,
   PlaionFileEntryImportRequestSchema,
+  PlaionSearchRequestSchema,
   ClearAgentAttentionMessageSchema,
   ClientHeartbeatMessageSchema,
   PingMessageSchema,
@@ -4827,6 +4833,7 @@ export const ServerInfoStatusPayloadSchema = z
         // COMPAT(fsEntryOps): added in v0.3.0, remove gate after 2027-02-08.
         fsEntryOps: z.boolean().optional(),
         ...PlaionFileFeatureFlags,
+        ...PlaionSearchFeatureFlags,
         // COMPAT(fsEntryDuplicate): added in v0.3.0, remove gate after 2027-02-09.
         fsEntryDuplicate: z.boolean().optional(),
         // COMPAT(checkoutDiscardChanges): added in v0.3.0, remove gate after 2027-02-08.
@@ -8874,6 +8881,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   FileUploadResponseSchema,
   PlaionFileEntryMoveResponseSchema,
   PlaionFileEntryImportResponseSchema,
+  PlaionSearchResponseSchema,
   ListProviderModelsResponseMessageSchema,
   ListProviderModesResponseMessageSchema,
   ListProviderFeaturesResponseMessageSchema,

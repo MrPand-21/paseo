@@ -697,6 +697,23 @@ export const ja: TranslationResources = {
         showHiddenFiles: "隠しファイルを表示",
       },
       openFiles: "開いているファイル",
+      closeAll: "すべて閉じる",
+      search: {
+        placeholder: "検索",
+        matchCase: "大文字と小文字を区別",
+        wholeWord: "単語単位で検索",
+        regex: "正規表現を使用",
+        scopeFile: "現在のファイル",
+        scopeRepository: "リポジトリ",
+        summary: "{{files}} 件のファイルで {{matches}} 件一致",
+        truncated: "最初の {{limit}} 件を表示しています。検索を絞り込むと残りを確認できます。",
+        noMatches: "結果なし",
+        noMatchesInFile: "このファイルに結果はありません",
+        noFile: "検索するファイルを開いてください",
+        unsupported: "検索には新しいデーモンが必要です",
+        invalidRegex: "正規表現が無効です",
+        failed: "検索に失敗しました",
+      },
       drop: {
         tooLarge: "「{{name}}」はドラッグ＆ドロップの上限 {{limit}} を超えています。",
         sourceChanged: "「{{name}}」は移動中に変更されたため、元の場所に残しました。",
@@ -899,6 +916,7 @@ export const ja: TranslationResources = {
         splitDown: "下にペインを分割",
         changes: "変更",
         files: "ファイル",
+        search: "検索",
         pullRequest: "プルリクエスト",
         terminalProfilesMenu: "ターミナルプロファイル",
         editTerminalProfiles: "プロファイルを編集",
@@ -944,6 +962,7 @@ export const ja: TranslationResources = {
         closeTabsLeftTitle: "左のタブを閉じますか？",
         closeTabsRightTitle: "右のタブを閉じますか？",
         closeOtherTabsTitle: "他のタブを閉じますか？",
+        closeAllFilesTitle: "開いているファイルをすべて閉じますか？",
         bulk: {
           all: "{{agents}}件のエージェントをアーカイブし、{{terminals}}件のターミナルを閉じ、{{tabs}}件のタブを閉じます。閉じたターミナルで実行中のプロセスはすぐに停止されます。",
           agentsAndTerminals:
@@ -2644,6 +2663,11 @@ export const ja: TranslationResources = {
       subtitle: "ワークスペースのファイル",
       tooltip: "ワークスペースのファイルを参照",
       chooseFile: "ファイルを選択",
+    },
+    search: {
+      label: "検索",
+      subtitle: "ワークスペースのファイルを検索",
+      tooltip: "ワークスペースを検索",
     },
     pullRequest: {
       label: "プルリクエスト",

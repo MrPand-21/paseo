@@ -691,6 +691,23 @@ export const zhCN: TranslationResources = {
         showHiddenFiles: "显示隐藏文件",
       },
       openFiles: "打开的文件",
+      closeAll: "全部关闭",
+      search: {
+        placeholder: "搜索",
+        matchCase: "区分大小写",
+        wholeWord: "全字匹配",
+        regex: "使用正则表达式",
+        scopeFile: "当前文件",
+        scopeRepository: "仓库",
+        summary: "{{files}} 个文件中有 {{matches}} 处匹配",
+        truncated: "仅显示前 {{limit}} 处匹配。请缩小搜索范围以查看其余结果。",
+        noMatches: "无结果",
+        noMatchesInFile: "此文件中无结果",
+        noFile: "打开一个文件后再搜索",
+        unsupported: "搜索需要更新版本的守护进程",
+        invalidRegex: "无效的正则表达式",
+        failed: "搜索失败",
+      },
       drop: {
         tooLarge: "“{{name}}”超过了拖放的 {{limit}} 上限。",
         sourceChanged: "“{{name}}”在移动过程中发生了更改，已保留在原处。",
@@ -891,6 +908,7 @@ export const zhCN: TranslationResources = {
         splitDown: "向下拆分窗格",
         changes: "更改",
         files: "文件",
+        search: "搜索",
         pullRequest: "拉取请求",
         terminalProfilesMenu: "Terminal profiles",
         editTerminalProfiles: "Edit profiles",
@@ -935,6 +953,7 @@ export const zhCN: TranslationResources = {
         closeTabsLeftTitle: "关闭左侧标签？",
         closeTabsRightTitle: "关闭右侧标签？",
         closeOtherTabsTitle: "关闭其他标签？",
+        closeAllFilesTitle: "关闭所有已打开的文件？",
         bulk: {
           all: "这会归档 {{agents}} 个 Agent，关闭 {{terminals}} 个 Terminal，并关闭 {{tabs}} 个标签。已关闭 Terminal 中任何正在运行的进程都会立即停止。",
           agentsAndTerminals:
@@ -2588,6 +2607,11 @@ export const zhCN: TranslationResources = {
       subtitle: "工作区文件",
       tooltip: "浏览工作区文件",
       chooseFile: "选择文件",
+    },
+    search: {
+      label: "搜索",
+      subtitle: "搜索工作区文件",
+      tooltip: "搜索工作区",
     },
     pullRequest: {
       label: "拉取请求",
