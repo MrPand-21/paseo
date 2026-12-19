@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PlaionConnection } from "@getpaseo/protocol/plaion/connections";
 import { connectionRowView, createConnectionsModel, type ConnectionsClient } from "./model";
 
@@ -24,6 +24,15 @@ class FakeClient implements ConnectionsClient {
     return new Promise<{ connections: PlaionConnection[] }>((resolve, reject) => {
       this.settle = { resolve, reject };
     });
+  }
+  updates: { connectionId: string; action: string }[] = [];
+  updateResult: { connections: PlaionConnection[]; error: string | null } = {
+    connections: [],
+    error: null,
+  };
+  async updatePlaionConnection(input: { connectionId: string; action: string }) {
+    this.updates.push(input);
+    return this.updateResult;
   }
   async answer(connections: PlaionConnection[]) {
     this.settle?.resolve({ connections });
@@ -86,6 +95,43 @@ describe("connections model", () => {
       host: "online",
       connections: { kind: "ready", value: [WHATSAPP] },
     });
+  });
+
+  it("applies a change's answer and reports what went wrong", async () => {
+    const client = new FakeClient({ plaionConnections: true });
+    const { model } = setup(client);
+    await client.answer([]);
+    const linked: PlaionConnection[] = [
+      { id: "whatsapp", type: "whatsapp", label: "WhatsApp", status: "linked", detail: "+391" },
+    ];
+    client.updateResult = { connections: linked, error: "nope" };
+
+    expect(await model.update({ connectionId: "whatsapp", action: "unlink" })).toBe("nope");
+    expect(client.updates).toEqual([{ connectionId: "whatsapp", action: "unlink" }]);
+    expect(model.getSnapshot()).toEqual({
+      host: "online",
+      connections: { kind: "ready", value: linked },
+    });
+  });
+
+  it("asks again while a connection is linking, and stops once it is linked", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = new FakeClient({ plaionConnections: true });
+      setup(client);
+      await client.answer([
+        { id: "whatsapp", type: "whatsapp", label: "WhatsApp", status: "linking" },
+      ]);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(client.requests).toBe(2);
+      await client.answer([
+        { id: "whatsapp", type: "whatsapp", label: "WhatsApp", status: "linked" },
+      ]);
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(client.requests).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reports why the list could not be loaded", async () => {
