@@ -251,6 +251,24 @@ describe("loadAppSettingsFromStorage", () => {
     expect(result.chatOutlineEnabled).toBe(false);
   });
 
+  it("suggests the next message by default", async () => {
+    const result = await loadAppSettingsFromStorage(makeDeps());
+
+    expect(result.composerSuggestionsEnabled).toBe(true);
+  });
+
+  it("loads a disabled next-message suggestion preference", async () => {
+    const deps = makeDeps({
+      storage: createInMemoryKeyValueStorage({
+        [APP_SETTINGS_KEY]: JSON.stringify({ composerSuggestionsEnabled: false }),
+      }),
+    });
+
+    const result = await loadAppSettingsFromStorage(deps);
+
+    expect(result.composerSuggestionsEnabled).toBe(false);
+  });
+
   it("uses Enter to send by default", async () => {
     const deps = makeDeps();
 

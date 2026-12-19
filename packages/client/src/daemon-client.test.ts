@@ -2217,6 +2217,47 @@ test("lists the full agent prompt index", async () => {
   });
 });
 
+test("asks for the composer's next-message suggestion", async () => {
+  const logger = createMockLogger();
+  const mock = createMockTransport();
+  const client = new DaemonClient({
+    url: "ws://test",
+    clientId: "clsk_unit_test",
+    logger,
+    reconnect: { enabled: false },
+    transportFactory: () => mock.transport,
+  });
+  clients.push(client);
+
+  const connectPromise = client.connect();
+  mock.triggerOpen();
+  await connectPromise;
+
+  const responsePromise = client.suggestComposerNextMessage("agent-1", {
+    requestId: "req-suggest-1",
+  });
+
+  expect(parseSentFrame(mock.sent[0])).toEqual({
+    type: "plaion.composer.suggest_next_message.request",
+    requestId: "req-suggest-1",
+    agentId: "agent-1",
+  });
+
+  mock.triggerMessage(
+    wrapSessionMessage({
+      type: "plaion.composer.suggest_next_message.response",
+      payload: {
+        requestId: "req-suggest-1",
+        agentId: "agent-1",
+        suggestion: "Run the tests",
+        error: null,
+      },
+    }),
+  );
+
+  await expect(responsePromise).resolves.toMatchObject({ suggestion: "Run the tests" });
+});
+
 test("honors explicit fetchAgents timeout below the session RPC default", async () => {
   useHeartbeatClock();
   const logger = createMockLogger();

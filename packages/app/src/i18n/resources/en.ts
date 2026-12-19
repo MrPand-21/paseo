@@ -3272,6 +3272,11 @@ export const en = {
         description: "Lines kept in the built-in terminal buffer",
         accessibilityLabel: "Terminal scrollback lines",
       },
+      composerSuggestions: {
+        label: "Suggest next message",
+        description:
+          "Show a suggested reply in the empty composer after each turn. Press Tab to use it",
+      },
       autoExpandReasoning: {
         label: "Always expand reasoning",
         description: "Show agent thinking and chain-of-thought blocks fully expanded by default",

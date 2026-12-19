@@ -3161,6 +3161,11 @@ export const ptBR: TranslationResources = {
         description: "Linhas mantidas no buffer do terminal integrado",
         accessibilityLabel: "Linhas do scrollback do terminal",
       },
+      composerSuggestions: {
+        label: "Sugerir a próxima mensagem",
+        description:
+          "Mostrar uma resposta sugerida no compositor vazio após cada turno. Pressione Tab para usá-la",
+      },
       autoExpandReasoning: {
         label: "Sempre expandir raciocínio",
         description:

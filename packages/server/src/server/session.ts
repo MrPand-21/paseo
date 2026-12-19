@@ -259,6 +259,12 @@ import {
   createAgentStructuredTextGeneration,
   createGitMetadataGenerator,
 } from "./session/checkout/git-metadata-generator.js";
+import {
+  SUGGESTION_TIMELINE_TAIL_ROWS,
+  answerSuggestNextMessageRequest,
+  createAgentNextMessageGeneration,
+  type SuggestNextMessageRequest,
+} from "./plaion/composer-suggestion.js";
 import { ScheduleSession } from "./session/schedule/schedule-session.js";
 import { ProviderCatalogSession } from "./session/provider/provider-catalog-session.js";
 import { UsageSession } from "./session/usage/usage-session.js";
@@ -3902,6 +3908,8 @@ export class Session {
         return this.handleAgentTimelineSearchRequest(msg, source);
       case "agent.timeline.list_prompts.request":
         return this.handleAgentTimelineListPromptsRequest(msg, source);
+      case "plaion.composer.suggest_next_message.request":
+        return this.handlePlaionSuggestNextMessageRequest(msg, source);
       case "agent.provider_subagents.list.request":
         return this.handleProviderSubagentListRequest(msg);
       case "agent.provider_subagents.archive.request":
@@ -10697,6 +10705,30 @@ export class Session {
         source,
       );
     }
+  }
+
+  private async handlePlaionSuggestNextMessageRequest(
+    msg: SuggestNextMessageRequest,
+    source?: object,
+  ): Promise<void> {
+    const response = await answerSuggestNextMessageRequest(msg, {
+      readSubject: async (agentId) => {
+        const agent = await this.loadAgentHistoryPayload(agentId);
+        const tail = await this.agentManager.fetchTimeline(agentId, {
+          direction: "tail",
+          limit: SUGGESTION_TIMELINE_TAIL_ROWS,
+        });
+        return { cwd: agent.cwd, items: tail.rows.map((row) => row.item) };
+      },
+      generation: createAgentNextMessageGeneration({
+        agentManager: this.agentManager,
+        providerSnapshotManager: this.providerSnapshotManager,
+        readDaemonConfig: () => this.readStructuredGenerationDaemonConfig(),
+        logger: this.sessionLogger,
+      }),
+      logger: this.sessionLogger,
+    });
+    this.emitForSource(response, source);
   }
 
   /**

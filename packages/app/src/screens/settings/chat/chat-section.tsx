@@ -38,6 +38,11 @@ export function ChatSection() {
     [updateSettings],
   );
 
+  const changeComposerSuggestions = useCallback(
+    (composerSuggestionsEnabled: boolean) => void updateSettings({ composerSuggestionsEnabled }),
+    [updateSettings],
+  );
+
   return (
     <View>
       <SettingsSection title={t("settings.appearance.detailLevel.title")}>
@@ -61,6 +66,14 @@ export function ChatSection() {
               hint={t("settings.appearance.chatOutline.description")}
               value={settings.chatOutlineEnabled}
               onValueChange={changeChatOutline}
+            />
+          )}
+          {isNative ? null : (
+            <SettingsSwitch
+              label={t("settings.general.composerSuggestions.label")}
+              hint={t("settings.general.composerSuggestions.description")}
+              value={settings.composerSuggestionsEnabled}
+              onValueChange={changeComposerSuggestions}
             />
           )}
         </SettingsCard>

@@ -3141,6 +3141,10 @@ export const ja: TranslationResources = {
         description: "組み込みターミナルバッファに保持する行数",
         accessibilityLabel: "ターミナルスクロールバック行数",
       },
+      composerSuggestions: {
+        label: "次のメッセージを提案",
+        description: "各ターンの後、空の入力欄に返信の候補を表示します。Tab キーで入力できます",
+      },
       autoExpandReasoning: {
         label: "常に思考プロセスを展開",
         description: "デフォルトでAIのエージェント思考・推論ブロックを完全に展開して表示します",

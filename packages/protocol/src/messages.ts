@@ -174,6 +174,10 @@ import {
   LoopStopResponseSchema,
 } from "./loop/rpc-schemas.js";
 import {
+  PlaionComposerSuggestNextMessageRequestSchema,
+  PlaionComposerSuggestNextMessageResponseSchema,
+} from "./plaion/rpc-schemas.js";
+import {
   BROWSER_AUTOMATION_COMMAND_NAMES,
   BrowserAutomationExecuteRequestSchema,
   BrowserAutomationExecuteResponseSchema,
@@ -4221,6 +4225,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   FetchAgentTimelineRequestMessageSchema,
   AgentTimelineSearchRequestMessageSchema,
   AgentTimelineListPromptsRequestMessageSchema,
+  PlaionComposerSuggestNextMessageRequestSchema,
   ProviderSubagentListRequestMessageSchema,
   ProviderSubagentsArchiveRequestMessageSchema,
   AgentBackgroundWorkListRequestMessageSchema,
@@ -4845,6 +4850,8 @@ export const ServerInfoStatusPayloadSchema = z
         // Older hosts strip `role: "image"` from `uploaded_file` attachments and render them
         // as plain file-path text instead of vision blocks.
         uploadedImageAttachments: z.boolean().optional(),
+        // Plaion fork: the daemon answers `plaion.composer.suggest_next_message.request`.
+        plaionComposerSuggestion: z.boolean().optional(),
       })
       .optional(),
   })
@@ -8742,6 +8749,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   AgentTimelineRewindMessageSchema,
   AgentTimelineSearchResponseMessageSchema,
   AgentTimelineListPromptsResponseMessageSchema,
+  PlaionComposerSuggestNextMessageResponseSchema,
   ProviderSubagentListResponseMessageSchema,
   ProviderSubagentsArchiveResponseMessageSchema,
   ProviderSubagentTimelineResponseMessageSchema,

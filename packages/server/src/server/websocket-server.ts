@@ -2900,6 +2900,8 @@ export class VoiceAssistantWebSocketServer {
         unarchiveAgent: true,
         // COMPAT(providerSubagentArchive): added in v0.23.0, remove gate after 2027-06-16.
         providerSubagentArchive: true,
+        // Plaion fork: composer next-message suggestions.
+        plaionComposerSuggestion: true,
       },
     };
   }

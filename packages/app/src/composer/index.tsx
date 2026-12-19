@@ -150,6 +150,7 @@ import type { MessageInputKeyboardActionKind } from "./input/state";
 import { resolveActiveSendBehavior } from "./input/state";
 import type { ActionDeclined, ActionInvocation } from "@/actions";
 import { submitAgentInput } from "@/composer/submit";
+import { useComposerSuggestion } from "@/composer/suggestion";
 import { ComposerRecall } from "@/composer/recall";
 import { createMessageSubmissionWriter } from "@/composer/submission/writer";
 import {
@@ -1852,10 +1853,26 @@ function ComposerContentImpl({
     [attachments, buildOutgoingAttachments, runComposerClientCommand, sendMessageWithContent],
   );
 
-  // An open autocomplete owns the arrows; otherwise they may recall sent messages.
+  const acceptSuggestion = useCallback(
+    (text: string) => replaceUserInput(text, undefined, { undoable: true }),
+    [replaceUserInput],
+  );
+  const suggestion = useComposerSuggestion({
+    serverId,
+    agentId,
+    client,
+    textSource,
+    isVisible: isPanelActive && inputMode === "chat" && !readOnly,
+    onAccept: acceptSuggestion,
+  });
+  const handleSuggestionKeyPress = suggestion.handleKeyPress;
+
+  // An open autocomplete owns its keys. Then Tab takes a showing suggestion, and the arrows may
+  // recall sent messages.
   const handleCommandKeyPress = useCallback(
     (event: ComposerKeyPressEvent) => {
       if (autocompleteRef.current?.onKeyPress(event)) return true;
+      if (handleSuggestionKeyPress(event)) return true;
       const recalledText = recall.handleKeyPress(event, () =>
         selectAgentSentMessages(useSessionStore.getState().sessions[serverId], agentId),
       );
@@ -1864,7 +1881,7 @@ function ComposerContentImpl({
       replaceUserInput(recalledText);
       return true;
     },
-    [agentId, recall, replaceUserInput, serverId],
+    [agentId, handleSuggestionKeyPress, recall, replaceUserInput, serverId],
   );
 
   const cancelButtonStyle = useCallback(
@@ -2345,6 +2362,7 @@ function ComposerContentImpl({
         readOnly={readOnly}
         textReplacement={textReplacement}
         submitLabel={submitLabel}
+        suggestion={suggestion.text}
       />
     </RenderProfile>
   );

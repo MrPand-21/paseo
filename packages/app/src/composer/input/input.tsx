@@ -233,6 +233,8 @@ export interface MessageInputProps {
   textReplacement: TextReplacement;
   /** Replaces the submit icon with this label, still inside the composer's own toolbar row. */
   submitLabel?: string;
+  /** A message the user can accept with Tab, shown as ghost text while the input is empty. */
+  suggestion?: string | null;
 }
 
 export interface MessageInputRef {
@@ -738,7 +740,10 @@ interface ComposerTextSurfaceProps {
   focusHintVisible: boolean;
   focusInputKeys: ShortcutChord | null | undefined;
   focusHintLabel: string;
+  suggestion: string | null;
 }
+
+const SUGGESTION_ACCEPT_KEYS: ShortcutKey[] = ["Tab"];
 
 /**
  * The composer's content: an editable input, or static text when there is
@@ -774,6 +779,7 @@ function ComposerTextSurface(props: ComposerTextSurfaceProps): React.ReactElemen
   );
   const shouldShowFocusHint =
     isActiveComposer &&
+    props.suggestion === null &&
     focusHintVisible &&
     Boolean(focusInputKeys) &&
     focusHintLabel.trim().length > 0;
@@ -816,7 +822,7 @@ function ComposerTextSurface(props: ComposerTextSurfaceProps): React.ReactElemen
         initialValue={props.value}
         placeholderTone="extraMuted"
         onChangeText={handleTextChange}
-        placeholder={props.placeholder}
+        placeholder={props.suggestion === null ? props.placeholder : ""}
         accessibilityLabel={props.accessibilityLabel}
         onFocus={props.onFocus}
         onBlur={props.onBlur}
@@ -837,6 +843,18 @@ function ComposerTextSurface(props: ComposerTextSurfaceProps): React.ReactElemen
         onPasteError={props.onPasteError}
         autoFocus={props.autoFocus}
       />
+      {props.suggestion === null ? null : (
+        <View style={styles.suggestion} pointerEvents="none" testID="composer-suggestion">
+          <Text
+            numberOfLines={1}
+            style={[props.textInputStyle, styles.suggestionText]}
+            testID="composer-suggestion-text"
+          >
+            {props.suggestion}
+          </Text>
+          <Shortcut keys={SUGGESTION_ACCEPT_KEYS} />
+        </View>
+      )}
       {shouldShowFocusHint ? (
         <Text
           key={focusHintLabel}
@@ -2291,6 +2309,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
             focusHintLabel={t("composer.input.focusHint", {
               shortcut: focusInputKeys ? formatShortcut(focusInputKeys[0], getShortcutOs()) : "",
             })}
+            suggestion={hasLiveText ? null : (props.suggestion ?? null)}
           />
         </RenderProfile>
       ),
@@ -2323,6 +2342,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         hasLiveText,
         value,
         focusInputKeys,
+        props.suggestion,
       ],
     );
     const leadingEdge = resolveComposerLeadingEdge({
@@ -2581,6 +2601,23 @@ const styles = StyleSheet.create((theme: Theme) => ({
     opacity: 0.5,
   },
   unmeasuredFocusHint: { opacity: 0 },
+  suggestion: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[2],
+  },
+  // Sits where the placeholder would, in the placeholder's color.
+  suggestionText: {
+    width: "auto",
+    minHeight: undefined,
+    maxHeight: undefined,
+    height: undefined,
+    color: theme.colors.foregroundExtraMuted,
+  },
   textInput: {
     // Preserve the controls when an ancestor constrains an overlong draft.
     flexShrink: 1,

@@ -3215,6 +3215,11 @@ export const ru: TranslationResources = {
         description: "Количество строк, сохраняемых во встроенном буфере терминала",
         accessibilityLabel: "Количество строк в буфере прокрутки терминала",
       },
+      composerSuggestions: {
+        label: "Предлагать следующее сообщение",
+        description:
+          "Показывать предложенный ответ в пустом поле ввода после каждого хода. Нажмите Tab, чтобы использовать его",
+      },
       autoExpandReasoning: {
         label: "Всегда разворачивать размышления",
         description:

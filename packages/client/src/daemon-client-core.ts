@@ -1044,6 +1044,11 @@ export type AgentTimelinePromptIndexPayload = Extract<
   { type: "agent.timeline.list_prompts.response" }
 >["payload"];
 
+export type PlaionComposerSuggestionPayload = Extract<
+  SessionOutboundMessage,
+  { type: "plaion.composer.suggest_next_message.response" }
+>["payload"];
+
 export type ProviderSubagentListPayload = Extract<
   SessionOutboundMessage,
   { type: "agent.provider_subagents.list.response" }
@@ -4705,6 +4710,34 @@ export class DaemonClientCore {
       options: { skipQueue: true },
       select: (response) =>
         response.type === "agent.timeline.list_prompts.response" &&
+        response.payload.requestId === requestId
+          ? response.payload
+          : null,
+    });
+    if (payload.error) {
+      throw new Error(payload.error);
+    }
+    return payload;
+  }
+
+  /** Plaion fork. Requires `server_info.features.plaionComposerSuggestion`. */
+  async suggestComposerNextMessage(
+    agentId: string,
+    options: { requestId?: string; timeout?: number } = {},
+  ): Promise<PlaionComposerSuggestionPayload> {
+    const requestId = this.createRequestId(options.requestId);
+    const message = this.codec.parseInbound({
+      type: "plaion.composer.suggest_next_message.request",
+      agentId,
+      requestId,
+    });
+    const payload = await this.sendRequest({
+      requestId,
+      message,
+      timeout: options.timeout,
+      options: { skipQueue: true },
+      select: (response) =>
+        response.type === "plaion.composer.suggest_next_message.response" &&
         response.payload.requestId === requestId
           ? response.payload
           : null,

@@ -3179,6 +3179,10 @@ export const ar: TranslationResources = {
         description: "يتم الاحتفاظ بالخطوط في المخزن المؤقت الطرفي المدمج",
         accessibilityLabel: "خطوط التمرير Terminal",
       },
+      composerSuggestions: {
+        label: "اقتراح الرسالة التالية",
+        description: "عرض رد مقترح في حقل الكتابة الفارغ بعد كل دورة. اضغط Tab لاستخدامه",
+      },
       autoExpandReasoning: {
         label: "عرض التفكير دائماً",
         description: "إظهار تفكير الوكيل وخطوات الاستدلال بشكل كامل بشكل افتراضي",

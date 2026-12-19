@@ -3241,6 +3241,11 @@ export const fr: TranslationResources = {
         description: "Lignes conservées dans le tampon du terminal intégré",
         accessibilityLabel: "Lignes d’historique du terminal",
       },
+      composerSuggestions: {
+        label: "Suggérer le prochain message",
+        description:
+          "Afficher une réponse suggérée dans la zone de saisie vide après chaque tour. Appuyez sur Tab pour l’utiliser",
+      },
       autoExpandReasoning: {
         label: "Toujours afficher le raisonnement",
         description: "Afficher par défaut le raisonnement de l’agent entièrement déplié",

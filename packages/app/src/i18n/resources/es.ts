@@ -3179,6 +3179,11 @@ export const es: TranslationResources = {
         description: "Líneas mantenidas en el búfer de terminal incorporado",
         accessibilityLabel: "Líneas del historial de terminal",
       },
+      composerSuggestions: {
+        label: "Sugerir el siguiente mensaje",
+        description:
+          "Muestra una respuesta sugerida en el compositor vacío después de cada turno. Pulsa Tab para usarla",
+      },
       autoExpandReasoning: {
         label: "Siempre expandir razonamiento",
         description:

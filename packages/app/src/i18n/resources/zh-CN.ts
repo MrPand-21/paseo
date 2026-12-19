@@ -3075,6 +3075,10 @@ export const zhCN: TranslationResources = {
         description: "内置终端缓冲区保留的行数",
         accessibilityLabel: "终端回滚行数",
       },
+      composerSuggestions: {
+        label: "建议下一条消息",
+        description: "每轮结束后在空白输入框中显示建议的回复。按 Tab 键采用",
+      },
       autoExpandReasoning: {
         label: "始终展开推理过程",
         description: "默认情况下完全展开 AI 的思考和推理过程",
