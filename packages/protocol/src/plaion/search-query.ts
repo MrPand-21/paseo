@@ -22,8 +22,14 @@ export function buildPlaionSearchMatcher(input: PlaionSearchQuery): PlaionSearch
   try {
     return { ok: true, matcher: new RegExp(wrapped, input.caseSensitive ? "g" : "gi") };
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    return { ok: false, message: describeRegexError(error) };
   }
+}
+
+/** The engine's reason alone: its message also quotes the wrapped pattern, which the user never typed. */
+function describeRegexError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.replace(/^Invalid regular expression: \/[\s\S]*\/[a-z]*: /, "");
 }
 
 /** `[start, end)` offsets of the non-empty hits of `matcher` in `text`. */

@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { useCallback, useEffect, useMemo, useRef, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { FlatList, Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -57,16 +57,25 @@ function MatchRow({
   onOpen: (path: string, line: number) => void;
 }) {
   const handlePress = useCallback(() => onOpen(match.path, match.line), [match, onOpen]);
+  const [isHovered, setIsHovered] = useState(false);
+  const handlePointerEnter = useCallback(() => setIsHovered(true), []);
+  const handlePointerLeave = useCallback(() => setIsHovered(false), []);
   const ranges = useMemo(
     () => match.ranges.map(([start, end]) => ({ start, length: end - start })),
     [match.ranges],
   );
   return (
     <PressRow
-      style={[workspaceTreeRowStyles.row, styles.matchRow]}
+      style={[
+        workspaceTreeRowStyles.row,
+        styles.matchRow,
+        isHovered && workspaceTreeRowStyles.active,
+      ]}
       highlightStyle={workspaceTreeRowStyles.active}
       contentStyle={styles.matchContent}
       onPress={handlePress}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
       accessibilityRole="button"
       accessibilityLabel={`${match.path}:${match.line}`}
       testID="explorer-search-match-row"
@@ -87,7 +96,9 @@ function FileRow({ group }: { group: Extract<SearchListRow, { kind: "file" }>["g
   return (
     <View style={[workspaceTreeRowStyles.row, styles.fileRow]} testID="explorer-search-file-row">
       <View style={styles.fileInfo}>
-        <MaterialFileIcon fileName={group.name} size={WORKSPACE_TREE_ICON_SIZE} />
+        <View style={styles.fileIcon}>
+          <MaterialFileIcon fileName={group.name} size={WORKSPACE_TREE_ICON_SIZE} />
+        </View>
         <Text style={styles.fileName} numberOfLines={1}>
           {group.name}
         </Text>
@@ -117,9 +128,8 @@ export function ExplorerSearchPane({
   const setOptions = useExplorerSearchStore((state) => state.setOptions);
   const focusRequest = useExplorerSearchStore((state) => state.focusRequest);
   const inputRef = useRef<EditingTextInputHandle>(null);
-  const { state, activeFilePath } = useExplorerSearch({
-    serverId: workspace.serverId,
-    workspaceKey: workspace.key,
+  const { state, activeFilePath, unsavedEdits } = useExplorerSearch({
+    workspace,
     workspaceRoot,
     options,
   });
@@ -206,11 +216,12 @@ export function ExplorerSearchPane({
             onValueChange={handleScope}
             testID="explorer-search-scope"
           />
-          <ToolbarControls>
+          <ToolbarControls style={styles.toggles}>
             <ToolbarButton
               label={t("workspace.fileExplorer.search.matchCase")}
               compact={isCompact}
               selected={options.caseSensitive}
+              aria-pressed={options.caseSensitive}
               onPress={toggleCase}
               testID="explorer-search-toggle-case"
             >
@@ -220,6 +231,7 @@ export function ExplorerSearchPane({
               label={t("workspace.fileExplorer.search.wholeWord")}
               compact={isCompact}
               selected={options.wholeWord}
+              aria-pressed={options.wholeWord}
               onPress={toggleWord}
               testID="explorer-search-toggle-word"
             >
@@ -229,6 +241,7 @@ export function ExplorerSearchPane({
               label={t("workspace.fileExplorer.search.regex")}
               compact={isCompact}
               selected={options.regex}
+              aria-pressed={options.regex}
               onPress={toggleRegex}
               testID="explorer-search-toggle-regex"
             >
@@ -242,6 +255,11 @@ export function ExplorerSearchPane({
           {activeFilePath}
         </Text>
       ) : null}
+      {unsavedEdits ? (
+        <Text style={styles.scopeHint} testID="explorer-search-unsaved">
+          {t("workspace.fileExplorer.search.unsavedEdits")}
+        </Text>
+      ) : null}
       {message ? (
         <View style={styles.message} testID={message.testID}>
           <Text style={message.isError ? styles.errorText : styles.messageText}>
@@ -250,15 +268,10 @@ export function ExplorerSearchPane({
           {message.detail ? <Text style={styles.messageDetail}>{message.detail}</Text> : null}
         </View>
       ) : null}
-      {result ? (
+      {result && result.matches.length > 0 ? (
         <>
           <View style={styles.summary} testID="explorer-search-summary">
-            <Text style={styles.summaryText}>
-              {t("workspace.fileExplorer.search.summary", {
-                matches: result.matches.length,
-                files: result.fileCount,
-              })}
-            </Text>
+            <Text style={styles.summaryText}>{summaryText(result, t)}</Text>
             {result.truncated ? (
               <Text style={styles.summaryText} testID="explorer-search-truncated">
                 {t("workspace.fileExplorer.search.truncated", { limit: PLAION_SEARCH_MAX_MATCHES })}
@@ -282,6 +295,16 @@ function shownResult(state: ExplorerSearchState): ExplorerSearchResult | null {
   if (state.status === "done") return state;
   if (state.status === "searching") return state.previous;
   return null;
+}
+
+function summaryText(result: ExplorerSearchResult, t: TFunction): string {
+  const matches = result.matches.length;
+  if (result.fileCount !== 1) {
+    return t("workspace.fileExplorer.search.summary", { matches, files: result.fileCount });
+  }
+  return matches === 1
+    ? t("workspace.fileExplorer.search.summaryOneMatch")
+    : t("workspace.fileExplorer.search.summaryOneFile", { matches });
 }
 
 function describeState(
@@ -336,8 +359,10 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: theme.spacing[1.5],
   },
+  toggles: { marginLeft: "auto" },
   scopeHint: {
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
@@ -366,8 +391,10 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: WORKSPACE_TREE_ICON_LABEL_GAP,
   },
+  fileIcon: { flexShrink: 0 },
   fileName: {
-    flexShrink: 0,
+    flexShrink: 1,
+    minWidth: 0,
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
     userSelect: "none",

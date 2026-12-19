@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlaionSearchResponsePayload } from "@getpaseo/protocol/plaion/search";
 import { buildPlaionSearchMatcher } from "@getpaseo/protocol/plaion/search-query";
+import { usePanelInstanceAttributes } from "@/panels/panel-instance-attributes";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
 import {
@@ -10,6 +11,7 @@ import {
   useWorkspaceLayoutStore,
 } from "@/stores/workspace-layout-store";
 import { resolveWorkspaceFilePaths } from "@/workspace/file-open";
+import type { WorkspaceRef } from "@/workspace/ref";
 import type { ExplorerSearchOptions } from "./store";
 
 const DEBOUNCE_MS = 200;
@@ -28,8 +30,14 @@ export interface ExplorerSearchResult {
   truncated: boolean;
 }
 
-/** The file tab that has focus in the workspace, as a path relative to `workspaceRoot`. */
-function useActiveFilePath(workspaceKey: string, workspaceRoot: string): string | null {
+interface ActiveFile {
+  tabId: string;
+  /** Relative to `workspaceRoot`. */
+  path: string;
+}
+
+/** The file tab that has focus in the workspace. */
+function useActiveFile(workspaceKey: string, workspaceRoot: string): ActiveFile | null {
   const layout = useWorkspaceLayoutStore((state) => state.layoutByWorkspace[workspaceKey]);
   const focusedPaneId = useWorkspaceLayoutStore((state) =>
     selectFocusedPaneId(state, workspaceKey),
@@ -40,28 +48,44 @@ function useActiveFilePath(workspaceKey: string, workspaceRoot: string): string 
     const tab = collectAllTabs(layout.root).find((candidate) => candidate.tabId === focusedTabId);
     if (tab?.target.kind !== "file") return null;
     const resolved = resolveWorkspaceFilePaths({ path: tab.target.path, workspaceRoot });
-    return resolved?.relativePath ?? null;
+    return resolved?.relativePath ? { tabId: tab.tabId, path: resolved.relativePath } : null;
   }, [focusedPaneId, layout, workspaceRoot]);
+}
+
+function answeredState(
+  answer: { key: string; state: ExplorerSearchState } | null,
+  key: string,
+): ExplorerSearchState {
+  if (answer?.key === key) return answer.state;
+  const last = answer?.state;
+  return { status: "searching", previous: last?.status === "done" ? last : null };
 }
 
 /**
  * Runs the Search tab's query on the daemon, 200 ms after the last keystroke. A new query
  * drops the previous answer and the daemon cancels the previous search itself, because both
- * requests carry this tab's `searchId`.
+ * requests carry this tab's `searchId`. The daemon reads the file on disk, so `unsavedEdits` says
+ * when the current file has edits the answer cannot show; saving them runs the search again.
  */
 export function useExplorerSearch(input: {
-  serverId: string;
-  workspaceKey: string;
+  workspace: WorkspaceRef;
   workspaceRoot: string;
   options: ExplorerSearchOptions;
-}): { state: ExplorerSearchState; activeFilePath: string | null } {
-  const { serverId, workspaceKey, workspaceRoot, options } = input;
+}): { state: ExplorerSearchState; activeFilePath: string | null; unsavedEdits: boolean } {
+  const { workspace, workspaceRoot, options } = input;
+  const { serverId } = workspace;
   const { query, caseSensitive, wholeWord, regex, scope } = options;
   const client = useHostRuntimeClient(serverId);
   const supported = useSessionStore(
     (state) => state.sessions[serverId]?.serverInfo?.features?.plaionSearch === true,
   );
-  const activeFilePath = useActiveFilePath(workspaceKey, workspaceRoot);
+  const activeFile = useActiveFile(workspace.key, workspaceRoot);
+  const activeFilePath = activeFile?.path ?? null;
+  const activeFileAttributes = usePanelInstanceAttributes({
+    workspace,
+    tabId: activeFile?.tabId ?? "",
+  });
+  const unsavedEdits = scope === "file" && activeFileAttributes.modified;
   const searchId = useRef(`explorer-search-${Math.random().toString(36).slice(2)}`).current;
   const [answer, setAnswer] = useState<{
     key: string;
@@ -69,7 +93,15 @@ export function useExplorerSearch(input: {
   } | null>(null);
 
   const path = scope === "file" ? activeFilePath : undefined;
-  const key = JSON.stringify([workspaceRoot, query, caseSensitive, wholeWord, regex, path]);
+  const key = JSON.stringify([
+    workspaceRoot,
+    query,
+    caseSensitive,
+    wholeWord,
+    regex,
+    path,
+    unsavedEdits,
+  ]);
   const invalid = useMemo(() => {
     if (!regex || !query) return null;
     const built = buildPlaionSearchMatcher({ query, caseSensitive, wholeWord, regex });
@@ -122,20 +154,11 @@ export function useExplorerSearch(input: {
     };
   }, [caseSensitive, client, key, path, query, regex, searchId, skipped, wholeWord, workspaceRoot]);
 
-  let state: ExplorerSearchState;
-  if (!supported) {
-    state = { status: "unsupported" };
-  } else if (!query) {
-    state = { status: "idle" };
-  } else if (invalid !== null) {
-    state = { status: "error", code: "invalid_regex", message: invalid };
-  } else if (scope === "file" && !path) {
-    state = { status: "no-file" };
-  } else if (answer?.key === key) {
-    state = answer.state;
-  } else {
-    const last = answer?.state;
-    state = { status: "searching", previous: last?.status === "done" ? last : null };
-  }
-  return { state, activeFilePath };
+  let blocked: ExplorerSearchState | null = null;
+  if (!supported) blocked = { status: "unsupported" };
+  else if (!query) blocked = { status: "idle" };
+  else if (invalid !== null) blocked = { status: "error", code: "invalid_regex", message: invalid };
+  else if (scope === "file" && !path) blocked = { status: "no-file" };
+  const state = blocked ?? answeredState(answer, key);
+  return { state, activeFilePath, unsavedEdits };
 }

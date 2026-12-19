@@ -1,16 +1,19 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PLAION_SEARCH_MAX_MATCHES } from "@getpaseo/protocol/plaion/search";
 import type { PlaionSearchQuery } from "@getpaseo/protocol/plaion/search-query";
 import { isPlatform } from "../../test-utils/platform.js";
 import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
+import { DaemonStateGuard } from "../daemon-state-guard.js";
+import type { SessionInboundMessage, SessionOutboundMessage } from "../messages.js";
 import {
   buildGitGrepArgs,
   buildRipgrepArgs,
   parseGitGrepLine,
   parseRipgrepLine,
+  PlaionSearchSession,
   searchPlaionWorkspace,
   toSearchMatch,
 } from "./search.js";
@@ -130,15 +133,20 @@ describe.skipIf(isPlatform("win32"))("searching a workspace", () => {
     await removeTempDir(root);
   });
 
-  const search = (query: Partial<PlaionSearchQuery>, engines?: ("rg" | "git" | "scan")[]) =>
+  const search = (
+    query: Partial<PlaionSearchQuery>,
+    engines?: ("rg" | "git" | "scan")[],
+    onlyPath?: string,
+  ) =>
     searchPlaionWorkspace({
       cwd: root,
       query: { ...plain, ...query },
       signal: new AbortController().signal,
       engines,
+      path: onlyPath,
     });
 
-  const hits = (result: Awaited<ReturnType<typeof search>>) =>
+  const hits = (result: Pick<Awaited<ReturnType<typeof search>>, "matches">) =>
     result.matches.map((match) => `${match.path}:${match.line}`).sort();
 
   const matchAt = (result: Awaited<ReturnType<typeof search>>, file: string, line: number) =>
@@ -182,6 +190,106 @@ describe.skipIf(isPlatform("win32"))("searching a workspace", () => {
       const [start, end] = line?.ranges[0] ?? [0, 0];
       expect(line?.text.slice(start, end)).toBe("needle");
     });
+
+    it("searches only the one file it is given", async () => {
+      const result = await search({}, [...only], "src/a.ts");
+      expect(result.error).toBeNull();
+      expect(result.engine).toBe(engine);
+      expect(hits(result)).toEqual(["src/a.ts:1", "src/a.ts:2"]);
+      expect(result.fileCount).toBe(1);
+    });
+  });
+
+  describe("on a machine without ripgrep", () => {
+    let bin: string;
+    let savedPath: string | undefined;
+
+    beforeEach(async () => {
+      bin = await createTempDir("plaion-search-bin-");
+      const git = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+      await symlink(git, path.join(bin, "git"));
+      savedPath = process.env.PATH;
+      process.env.PATH = bin;
+    });
+
+    afterEach(async () => {
+      process.env.PATH = savedPath;
+      await removeTempDir(bin);
+    });
+
+    it("answers a plain query through git grep", async () => {
+      const result = await search({});
+      expect(result.engine).toBe("git");
+      expect(hits(result)).toEqual(["b.md:1", "b.md:2", "src/a.ts:1", "src/a.ts:2"]);
+    });
+
+    it("answers a regex query through the Node scan", async () => {
+      const result = await search({ regex: true, query: "Needle|plain", caseSensitive: true });
+      expect(result.engine).toBe("scan");
+      expect(hits(result)).toEqual(["src/a.ts:1", "src/a.ts:3"]);
+    });
+
+    it("answers a current-file query through git grep", async () => {
+      const result = await search({}, undefined, "b.md");
+      expect(result.engine).toBe("git");
+      expect(hits(result)).toEqual(["b.md:1", "b.md:2"]);
+    });
+  });
+
+  describe("a client session", () => {
+    let paseoHome: string;
+
+    beforeEach(async () => {
+      paseoHome = await createTempDir("plaion-search-home-");
+    });
+
+    afterEach(async () => {
+      await removeTempDir(paseoHome);
+    });
+
+    const request = (requestId: string, query: string): SessionInboundMessage => ({
+      type: "plaion.search.request",
+      cwd: root,
+      ...plain,
+      query,
+      searchId: "tab-1",
+      requestId,
+    });
+
+    type Answer = Extract<SessionOutboundMessage, { type: "plaion.search.response" }>;
+
+    const answerTo = (answers: Answer[], requestId: string) =>
+      answers.find(({ payload }) => payload.requestId === requestId)?.payload;
+
+    const openSession = () => {
+      const answers: Answer[] = [];
+      const session = new PlaionSearchSession({
+        emit: (message) => {
+          if (message.type === "plaion.search.response") answers.push(message);
+        },
+        daemonState: new DaemonStateGuard({ paseoHome }),
+      });
+      return { session, answers };
+    };
+
+    it("cancels the running search when the same tab asks again", async () => {
+      const { session, answers } = openSession();
+      const first = session.dispatch(request("first", "needle"));
+      const second = session.dispatch(request("second", "plain"));
+      await Promise.all([first, second]);
+      const cancelled = answerTo(answers, "first");
+      const answered = answerTo(answers, "second");
+      expect(cancelled?.error?.code).toBe("cancelled");
+      expect(answered?.error).toBeNull();
+      expect(answered && hits(answered)).toEqual(["src/a.ts:3"]);
+    });
+
+    it("refuses a path that leaves the workspace", async () => {
+      const { session, answers } = openSession();
+      await session.dispatch({ ...request("outside", "needle"), path: "../secret.txt" });
+      expect(answers[0]?.payload.error?.code).toBe("failed");
+      expect(answers[0]?.payload.matches).toEqual([]);
+    });
   });
 
   it("reads a regex through the Node scan the way the app marks it", async () => {
@@ -222,6 +330,21 @@ describe.skipIf(isPlatform("win32"))("searching a workspace", () => {
     expect(result.matches).toHaveLength(PLAION_SEARCH_MAX_MATCHES);
     expect(result.truncated).toBe(true);
   });
+
+  it.each(engines.filter(([engine]) => engine !== "scan"))(
+    "answers when the %s engine has far more output than the cap",
+    async (_engine, only) => {
+      const lines = Array.from(
+        { length: PLAION_SEARCH_MAX_MATCHES * 15 },
+        (_, index) => `entry ${index} needle value`,
+      ).join("\n");
+      await writeFile(path.join(root, "flood.txt"), lines);
+      const result = await search({ query: "needle" }, [...only]);
+      expect(result.error).toBeNull();
+      expect(result.matches).toHaveLength(PLAION_SEARCH_MAX_MATCHES);
+      expect(result.truncated).toBe(true);
+    },
+  );
 
   it("answers a cancelled search", async () => {
     const controller = new AbortController();
