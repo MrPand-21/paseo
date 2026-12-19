@@ -4,7 +4,7 @@ Canonical marks, lockups, and wordmark font for **Paseo** and **Paseo Hub**. The
 
 ## Brand architecture
 
-- **Paseo** (butterfly mark): the local client, daemon, CLI, SDK, and small account features (sign-in, share links, tunnels).
+- **Paseo** (ring mark in this fork, where the app is named Plaion): the local client, daemon, CLI, SDK, and small account features (sign-in, share links, tunnels).
 - **Paseo Hub** (flower mark): the software factory, team features, hosted service, and paid plans (`Hub Free`, `Hub Solo`, `Hub Team`).
 - **Hub** (flower mark + `Hub`): used only where Paseo is already on screen, such as inside the Hub dashboard header.
 
@@ -12,9 +12,9 @@ Canonical marks, lockups, and wordmark font for **Paseo** and **Paseo Hub**. The
 
 ### Marks
 
-Both marks are single-line stroked paths on a `700 × 700` viewBox with `stroke-width="50"`, `stroke-linecap="round"`, and `stroke-linejoin="round"`. Both are optically centered to a `527`-unit ink footprint:
+Both marks sit on a `700 × 700` viewBox, optically centered to a `527`-unit ink footprint. The Hub mark is a single-line stroked path with `stroke-width="50"`, `stroke-linecap="round"`, and `stroke-linejoin="round"`. The fork's mark is a filled path drawn with `fill-rule="evenodd"`:
 
-- **Paseo (`marks/paseo-*.svg`)**: refit of the hand-drawn butterfly (redraw B) with smooth curvature on the large wing and lower loop and a uniform `50` stroke width.
+- **Plaion (`marks/paseo-*.svg`)**: a four-lobed ring traced from the fork's logo artwork. The file names keep `paseo` so every consumer of the upstream mark picks it up unchanged.
 - **Paseo Hub (`marks/paseo-hub-*.svg`)**: five-petal looped flower (variant A) with a `12°` clockwise petal lean, sized up to match the butterfly's `527` footprint with the same `50` stroke.
 
 Colors:

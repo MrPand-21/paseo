@@ -44,7 +44,7 @@ async function renderWebProbe(contents: string) {
 }
 
 describe("PaseoLogo", () => {
-  it("renders the canonical single-line stroked butterfly mark and tracks theme foreground color", async () => {
+  it("renders the canonical filled mark and tracks theme foreground color", async () => {
     const result = await renderWebProbe(`
       import React from "react";
       import { renderToStaticMarkup } from "react-dom/server";
@@ -78,15 +78,13 @@ describe("PaseoLogo", () => {
     expect(rendered.explicit).toContain('height="24"');
     expect(rendered.explicit).toContain('viewBox="0 0 700 700"');
     expect(rendered.explicit).toContain(`d="${CANONICAL_PATH}"`);
-    expect(rendered.explicit).toContain('stroke="#123456"');
-    expect(rendered.explicit).toContain('stroke-width="50"');
-    expect(rendered.explicit).toContain('stroke-linecap="round"');
-    expect(rendered.explicit).toContain('stroke-linejoin="round"');
-    expect(rendered.explicit).toContain('fill="none"');
+    expect(rendered.explicit).toContain('fill="#123456"');
+    expect(rendered.explicit).toContain('fill-rule="evenodd"');
+    expect(rendered.explicit).not.toContain("stroke=");
 
     expect(rendered.light).toContain('width="32"');
-    expect(rendered.light).toContain('stroke="#111111"');
-    expect(rendered.dark).toContain('stroke="#eeeeee"');
+    expect(rendered.light).toContain('fill="#111111"');
+    expect(rendered.dark).toContain('fill="#eeeeee"');
   });
 
   it("renders the canonical Paseo lockup (mark + outlined wordmark) and tracks theme foreground color", async () => {
@@ -121,16 +119,13 @@ describe("PaseoLogo", () => {
     expect(CANONICAL_LOCKUP_MARK_PATH.length).toBeGreaterThan(0);
     expect(CANONICAL_LOCKUP_WORDMARK_PATH.length).toBeGreaterThan(0);
     expect(rendered.explicit).toContain('height="22"');
-    expect(rendered.explicit).toContain('viewBox="0 0 580 144"');
+    expect(rendered.explicit).toContain('viewBox="0 0 577 144"');
     expect(rendered.explicit).toContain(`d="${CANONICAL_LOCKUP_MARK_PATH}"`);
     expect(rendered.explicit).toContain(`d="${CANONICAL_LOCKUP_WORDMARK_PATH}"`);
-    expect(rendered.explicit).toContain('stroke="#123456"');
-    expect(rendered.explicit).toContain('stroke-width="12.49"');
     expect(rendered.explicit).toContain('fill="#123456"');
+    expect(rendered.explicit).not.toContain("stroke=");
 
-    expect(rendered.light).toContain('stroke="#111111"');
     expect(rendered.light).toContain('fill="#111111"');
-    expect(rendered.dark).toContain('stroke="#eeeeee"');
     expect(rendered.dark).toContain('fill="#eeeeee"');
   });
 });
