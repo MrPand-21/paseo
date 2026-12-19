@@ -271,6 +271,8 @@ export function useWorkspaceCommandCenterActions(): void {
           files: t("workspace.tabs.actions.files"),
           pullRequest: t("workspace.tabs.actions.pullRequest"),
           openPanel: (name, placement) => t(OPEN_PANEL_LABEL_KEYS[placement], { name }),
+          goBack: t("settings.shortcuts.help.goBack"),
+          goForward: t("settings.shortcuts.help.goForward"),
           previousTab: t("settings.shortcuts.help.previousTab"),
           nextTab: t("settings.shortcuts.help.nextTab"),
           closeCurrentTab: t("settings.shortcuts.help.closeCurrentTab"),

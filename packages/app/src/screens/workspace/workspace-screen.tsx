@@ -47,6 +47,11 @@ import {
   TrailingSidebarMenuToggle,
 } from "@/components/headers/sidebar-menu-toggle";
 import { ScreenHeader } from "@/components/headers/screen-header";
+import { NavigationHeaderButtons } from "@/navigation-history/header-buttons";
+import {
+  hasNavigationHistory,
+  useNavigationHistory,
+} from "@/navigation-history/use-navigation-history";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { resolveWorkspaceLayoutMode } from "@/shell-layout/layout-mode";
 import { EXPLORER_DOCK, SHELL_ROW_DIRECTION, SIDEBAR_DOCK } from "@/shell-layout/sides";
@@ -1234,6 +1239,7 @@ function WorkspaceScreenContent({
   const toggleFocusMode = usePanelStore((state) => state.toggleFocusMode);
 
   useActiveRefusalHost(normalizedServerId, isRouteFocused);
+  useNavigationHistory({ workspace, isRouteFocused, isCompact: isMobile });
 
   const workspaceDescriptor = useWorkspace(normalizedServerId, normalizedWorkspaceId);
   useEffect(() => {
@@ -2779,6 +2785,7 @@ function WorkspaceScreenContent({
             hideLabels
           />
         ) : null}
+        {hasNavigationHistory(isMobile) ? <NavigationHeaderButtons workspace={workspace} /> : null}
         {workspaceDirectory ? (
           <>
             <WorkspaceActions
@@ -2805,6 +2812,7 @@ function WorkspaceScreenContent({
       explorerHeaderAction.end,
       workspaceActionsInBar,
       isMobile,
+      workspace,
     ],
   );
 

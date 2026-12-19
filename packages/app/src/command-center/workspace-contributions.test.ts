@@ -46,6 +46,8 @@ function source(gitActions: GitActions): {
         files: "Files",
         pullRequest: "Pull request",
         openPanel: (name, placement) => `Open ${name} ${placement}`,
+        goBack: "Go back",
+        goForward: "Go forward",
         previousTab: "Previous tab",
         nextTab: "Next tab",
         closeCurrentTab: "Close current tab",

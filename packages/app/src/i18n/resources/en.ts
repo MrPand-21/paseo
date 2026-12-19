@@ -3500,6 +3500,8 @@ export const en = {
         nextWorkspace: "Next workspace",
         previousTab: "Previous tab",
         nextTab: "Next tab",
+        goBack: "Go back",
+        goForward: "Go forward",
         splitPaneRight: "Split pane right",
         splitPaneDown: "Split pane down",
         focusPaneLeft: "Focus pane left",

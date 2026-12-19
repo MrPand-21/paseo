@@ -3449,6 +3449,8 @@ export const ru: TranslationResources = {
         nextWorkspace: "Следующее рабочее пространство",
         previousTab: "Предыдущая вкладка",
         nextTab: "Следующая вкладка",
+        goBack: "Назад",
+        goForward: "Вперёд",
         splitPaneRight: "Разделить панель справа",
         splitPaneDown: "Разделить панель вниз",
         focusPaneLeft: "Перейти на панель слева",

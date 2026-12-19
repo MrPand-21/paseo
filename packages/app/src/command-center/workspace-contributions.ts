@@ -65,6 +65,8 @@ export interface WorkspaceCommandCenterLabels {
   files: string;
   pullRequest: string;
   openPanel(name: string, placement: WorkspacePanelPlacement): string;
+  goBack: string;
+  goForward: string;
   previousTab: string;
   nextTab: string;
   closeCurrentTab: string;
@@ -279,6 +281,29 @@ function buildPanelContributions(
     }
   }
   return contributions;
+}
+
+function buildNavigationContributions(
+  source: WorkspaceCommandCenterSource,
+): CommandCenterContribution[] {
+  return [
+    buildQueryAction(source, {
+      id: "navigation:back",
+      rank: 28,
+      title: source.labels.goBack,
+      keywords: ["navigate", "back", "history", "previous", "location"],
+      icon: source.icons.previousTab,
+      actionId: "paseo/navigation.back",
+    }),
+    buildQueryAction(source, {
+      id: "navigation:forward",
+      rank: 29,
+      title: source.labels.goForward,
+      keywords: ["navigate", "forward", "history", "next", "location"],
+      icon: source.icons.nextTab,
+      actionId: "paseo/navigation.forward",
+    }),
+  ];
 }
 
 function buildActiveTabContributions(
@@ -624,6 +649,7 @@ export function buildWorkspaceCommandCenterContributions(
   const contributions = [
     ...buildCreationContributions(source),
     ...buildPanelContributions(source),
+    ...(source.capabilities.canSplitPanes ? buildNavigationContributions(source) : []),
     ...buildActiveTabContributions(source),
     ...(source.capabilities.canSplitPanes ? buildPaneContributions(source) : []),
   ];

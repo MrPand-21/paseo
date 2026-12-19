@@ -268,6 +268,19 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     combo: "Alt+]",
     when: { desktop: false, commandCenter: false },
   },
+  // --- Go back / Go forward through visited tabs (mac only, the VS Code keys) ---
+  {
+    id: "navigation-back-ctrl-minus-mac",
+    actionId: "paseo/navigation.back",
+    combo: "Ctrl+-",
+    when: { mac: true, commandCenter: false },
+  },
+  {
+    id: "navigation-forward-ctrl-shift-minus-mac",
+    actionId: "paseo/navigation.forward",
+    combo: "Ctrl+Shift+-",
+    when: { mac: true, commandCenter: false },
+  },
   // --- Fast MRU workspace switcher ---
   // Physical Ctrl+Tab / Ctrl+Shift+Tab on all desktop OSes (macOS, Windows, Linux), including
   // terminal focus. Web browsers reserve Ctrl+Tab, so web uses Alt+` / Alt+Shift+` in Paseo's

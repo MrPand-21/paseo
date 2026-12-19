@@ -3301,6 +3301,8 @@ export const zhCN: TranslationResources = {
         nextWorkspace: "下一个 workspace",
         previousTab: "上一个标签",
         nextTab: "下一个标签",
+        goBack: "后退",
+        goForward: "前进",
         splitPaneRight: "向右拆分窗格",
         splitPaneDown: "向下拆分窗格",
         focusPaneLeft: "聚焦左侧窗格",

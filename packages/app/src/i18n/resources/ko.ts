@@ -3420,6 +3420,8 @@ export const ko: TranslationResources = {
         nextWorkspace: "다음 워크스페이스",
         previousTab: "이전 탭",
         nextTab: "다음 탭",
+        goBack: "뒤로 이동",
+        goForward: "앞으로 이동",
         splitPaneRight: "창을 오른쪽으로 분할",
         splitPaneDown: "창을 아래로 분할",
         focusPaneLeft: "왼쪽 창에 포커스",

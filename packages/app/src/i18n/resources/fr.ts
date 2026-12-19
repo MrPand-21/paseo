@@ -3474,6 +3474,8 @@ export const fr: TranslationResources = {
         nextWorkspace: "Espace de travail suivant",
         previousTab: "Onglet précédent",
         nextTab: "Onglet suivant",
+        goBack: "Revenir en arrière",
+        goForward: "Avancer",
         splitPaneRight: "Diviser le panneau vers la droite",
         splitPaneDown: "Diviser le panneau vers le bas",
         focusPaneLeft: "Activer le panneau de gauche",
