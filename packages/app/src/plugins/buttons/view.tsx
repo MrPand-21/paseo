@@ -51,6 +51,7 @@ import {
 } from "../popover";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
 import { toPluginTheme } from "../theme";
+import { withoutHiddenComposerPills } from "./hidden-composer-pills";
 import { buttonMatches, type RegisteredPluginButton } from "./model";
 import { pluginButtonStore } from "./store";
 import { resolvePluginPlatform } from "../platform";
@@ -637,7 +638,7 @@ export function PluginComposerPills({
   agentId: string;
   compact: boolean;
 }) {
-  const entries = useButtons(serverId, workspaceId, agentId);
+  const entries = withoutHiddenComposerPills(useButtons(serverId, workspaceId, agentId));
   const hosts = useHosts();
   const hostLabel = hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
   return entries.map((entry) => (

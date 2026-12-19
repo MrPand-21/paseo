@@ -66,7 +66,13 @@ export function FileFind({
   if (!state.open) return null;
   const total = `${state.total}${state.limited ? "+" : ""}`;
   let status = "";
-  if (state.query) {
+  if (state.goToLine) {
+    const { line, total: lines } = state.goToLine;
+    status =
+      line >= 1 && line <= lines
+        ? t("paneFind.goToLine", { line, total: lines })
+        : t("paneFind.lineOutOfRange", { total: lines });
+  } else if (state.query) {
     if (state.total === 0) status = t("paneFind.noMatches");
     else if (state.current) status = t("paneFind.position", { current: state.current, total });
     else status = t("paneFind.total", { total });

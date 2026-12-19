@@ -98,6 +98,8 @@ export const fr: TranslationResources = {
     noMatches: "Aucun résultat",
     position: "{{current}} sur {{total}}",
     total: "{{total}} résultats",
+    goToLine: "Aller à la ligne {{line}} sur {{total}}",
+    lineOutOfRange: "Hors limites (1–{{total}})",
   },
   common: {
     bottomSheetBackdrop: "Arrière-plan du panneau inférieur",

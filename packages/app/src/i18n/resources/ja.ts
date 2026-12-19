@@ -98,6 +98,8 @@ export const ja: TranslationResources = {
     noMatches: "一致なし",
     position: "{{current}} / {{total}}",
     total: "{{total}} 件の一致",
+    goToLine: "{{total}} 行中 {{line}} 行目へ移動",
+    lineOutOfRange: "範囲外 (1–{{total}})",
   },
   common: {
     bottomSheetBackdrop: "ボトムシートの背景",

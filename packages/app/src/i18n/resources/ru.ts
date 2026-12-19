@@ -98,6 +98,8 @@ export const ru: TranslationResources = {
     noMatches: "Нет совпадений",
     position: "{{current}} из {{total}}",
     total: "Совпадений: {{total}}",
+    goToLine: "Перейти к строке {{line}} из {{total}}",
+    lineOutOfRange: "Вне диапазона (1–{{total}})",
   },
   common: {
     bottomSheetBackdrop: "Фон нижней панели",

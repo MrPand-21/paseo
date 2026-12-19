@@ -97,6 +97,8 @@ export const zhCN: TranslationResources = {
     noMatches: "无匹配项",
     position: "{{current}} / {{total}}",
     total: "{{total}} 个匹配项",
+    goToLine: "转到第 {{line}} 行，共 {{total}} 行",
+    lineOutOfRange: "超出范围 (1–{{total}})",
   },
   common: {
     bottomSheetBackdrop: "底部面板背景",

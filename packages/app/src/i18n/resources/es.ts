@@ -98,6 +98,8 @@ export const es: TranslationResources = {
     noMatches: "Sin coincidencias",
     position: "{{current}} de {{total}}",
     total: "{{total}} coincidencias",
+    goToLine: "Ir a la línea {{line}} de {{total}}",
+    lineOutOfRange: "Fuera de rango (1–{{total}})",
   },
   common: {
     bottomSheetBackdrop: "Fondo del panel inferior",

@@ -97,6 +97,8 @@ export const ar: TranslationResources = {
     noMatches: "لا توجد تطابقات",
     position: "{{current}} من {{total}}",
     total: "{{total}} تطابقات",
+    goToLine: "الانتقال إلى السطر {{line}} من {{total}}",
+    lineOutOfRange: "خارج النطاق (1–{{total}})",
   },
   common: {
     bottomSheetBackdrop: "خلفية اللوحة السفلية",
