@@ -14,7 +14,12 @@ import type {
   WorkspaceComposerAttachment,
   WorkspaceFileComposerAttachment,
 } from "@/attachments/types";
-import { getQuoteListDetail, getQuotePreview, getQuoteSourceLabel } from "@/attachments/quote";
+import {
+  getQuoteListDetail,
+  getQuotePreview,
+  getQuoteSourceLabel,
+  getSentQuoteSource,
+} from "@/attachments/quote";
 import type { ForgeSearchItem } from "@getpaseo/protocol/messages";
 import { getFileTypeLabel } from "@/attachments/file-types";
 import { isPullRequestContextAttachment } from "@/attachments/workspace-attachment-utils";
@@ -56,9 +61,6 @@ function getTextAttachmentSubtitle(
 ): string {
   if (attachment.contextKind === "chat_history") {
     return "Previous conversation";
-  }
-  if (attachment.contextKind === "quote") {
-    return t("message.attachments.quote");
   }
   return t("message.attachments.text");
 }
@@ -107,7 +109,7 @@ export function getAgentAttachmentPillContent(
         return {
           icon: attachmentQuoteIcon,
           title: attachment.title ?? t("quote.reply"),
-          subtitle: getTextAttachmentSubtitle(attachment, t),
+          subtitle: getSentQuoteSource(attachment) ?? t("quote.reply"),
         };
       }
       return {

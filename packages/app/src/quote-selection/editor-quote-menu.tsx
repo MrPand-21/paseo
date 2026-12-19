@@ -1,85 +1,112 @@
-import { useCallback, type ReactNode, type RefObject } from "react";
-import { useTranslation } from "react-i18next";
+import { useCallback, useMemo, type ReactNode, type RefObject } from "react";
 import type { EditorView } from "@codemirror/view";
 import { createQuote } from "@/attachments/quote";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import { useOptionalToast } from "@/contexts/toast-api-context";
 import { copyToClipboard } from "@/utils/copy-to-clipboard";
-import { AddToChatButton } from "./add-to-chat-button";
+import { QuoteSelectionMenu, type SelectionEditing } from "./selection-menu";
 import { useAddCodeQuote } from "./use-add-quote";
-import { useSelectionOffer } from "./use-selection-button";
 
 const FILL = { flex: 1, minHeight: 0, minWidth: 0 } as const;
 
 /**
- * Adds the editor's selection to the chat, from a button beside it or from the right-click menu.
- * The menu opens only over a selection; with none, the browser's own menu stays.
+ * The range the page's selection covers in the editor, or null when the selection is elsewhere or
+ * empty. It is read from the page and not from the editor's state: the state keeps its selection
+ * after the editor loses focus, and lags a right-click that selects a word.
+ */
+function selectedRange(view: EditorView): { from: number; to: number } | null {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !selection.anchorNode || !selection.focusNode) {
+    return null;
+  }
+  const { contentDOM } = view;
+  if (!contentDOM.contains(selection.anchorNode) || !contentDOM.contains(selection.focusNode)) {
+    return null;
+  }
+  const anchor = view.posAtDOM(selection.anchorNode, selection.anchorOffset);
+  const focus = view.posAtDOM(selection.focusNode, selection.focusOffset);
+  return anchor === focus ? null : { from: Math.min(anchor, focus), to: Math.max(anchor, focus) };
+}
+
+function replaceSelection(view: EditorView, text: string) {
+  const { from, to } = view.state.selection.main;
+  view.dispatch({
+    changes: { from, to, insert: text },
+    selection: { anchor: from + text.length },
+    userEvent: text ? "input.paste" : "delete.cut",
+    scrollIntoView: true,
+  });
+  view.focus();
+}
+
+/**
+ * Adds the selection of a source view to the chat. An editable view also gets Cut and Paste, which
+ * the browser's menu would have offered.
  */
 export function EditorQuoteMenu({
   editor,
   path,
+  editable,
   children,
 }: {
   editor: RefObject<EditorView | null>;
   path: string;
+  editable: boolean;
   children: ReactNode;
 }) {
-  const { t } = useTranslation();
-  const toast = useOptionalToast();
   const addCodeQuote = useAddCodeQuote();
-  const readSelection = useCallback(() => {
+  const read = useCallback(() => {
     const view = editor.current;
-    if (!addCodeQuote || !view) return null;
-    const { from, to } = view.state.selection.main;
-    if (from === to) return null;
+    const range = view ? selectedRange(view) : null;
+    if (!view || !range) return null;
     const { doc } = view.state;
-    const text = view.state.sliceDoc(from, to);
+    const text = view.state.sliceDoc(range.from, range.to);
     // A selection that runs to the start of the next line does not cover that line.
-    const lastPosition = doc.lineAt(to).from === to ? to - 1 : to;
+    const lastPosition = doc.lineAt(range.to).from === range.to ? range.to - 1 : range.to;
     const quote = createQuote({
       source: "code",
       path,
       text,
-      startLine: doc.lineAt(from).number,
+      startLine: doc.lineAt(range.from).number,
       endLine: doc.lineAt(lastPosition).number,
     });
-    const caret = view.coordsAtPos(to);
-    if (!quote || !caret) return null;
+    const end = view.coordsAtPos(range.to, -1);
+    if (!quote || !end) return null;
     return {
       quote,
       text,
-      rect: { left: caret.left, right: caret.right, top: caret.top, bottom: caret.bottom },
+      rect: { left: end.left, right: end.right, top: end.top, bottom: end.bottom },
     };
-  }, [addCodeQuote, editor, path]);
-  const { offer, dismiss } = useSelectionOffer(readSelection);
-
-  const addToChat = useCallback(() => {
-    if (!offer) return;
-    addCodeQuote?.(offer.quote);
-    dismiss();
-  }, [addCodeQuote, dismiss, offer]);
-  const copySelection = useCallback(() => {
-    if (!offer) return;
-    void copyToClipboard(offer.text).then(() => toast?.copied());
-  }, [offer, toast]);
+  }, [editor, path]);
+  const clearSelection = useCallback(() => {
+    const view = editor.current;
+    if (view) view.dispatch({ selection: { anchor: view.state.selection.main.to } });
+  }, [editor]);
+  const editing = useMemo<SelectionEditing | undefined>(() => {
+    if (!editable) return undefined;
+    return {
+      cut: () => {
+        const view = editor.current;
+        if (!view || view.state.selection.main.empty) return;
+        const { from, to } = view.state.selection.main;
+        void copyToClipboard(view.state.sliceDoc(from, to));
+        replaceSelection(view, "");
+      },
+      paste: async () => {
+        const text = await navigator.clipboard.readText().catch(() => "");
+        if (editor.current && text) replaceSelection(editor.current, text);
+      },
+    };
+  }, [editable, editor]);
 
   return (
-    <ContextMenu>
-      <ContextMenuTrigger contextOnly enabled={offer !== null} enabledOnMobile={false} style={FILL}>
-        {children}
-      </ContextMenuTrigger>
-      <ContextMenuContent align="start" minWidth={180} testID="editor-selection-context-menu">
-        <ContextMenuItem onSelect={addToChat} testID="editor-selection-add-to-chat">
-          {t("quote.addToChat")}
-        </ContextMenuItem>
-        <ContextMenuItem onSelect={copySelection}>{t("common.actions.copy")}</ContextMenuItem>
-      </ContextMenuContent>
-      {offer ? <AddToChatButton rect={offer.rect} onPress={addToChat} /> : null}
-    </ContextMenu>
+    <QuoteSelectionMenu
+      read={read}
+      addQuote={addCodeQuote}
+      clearSelection={clearSelection}
+      editing={editing}
+      style={FILL}
+      testID="editor-selection"
+    >
+      {children}
+    </QuoteSelectionMenu>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FileFind, FileFindModel } from "../find/index.web";
+import { EditorQuoteMenu } from "@/quote-selection/editor-quote-menu";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { useHighlightEngine, type HighlightEngine } from "@/utils/highlight-cache";
@@ -97,11 +98,13 @@ export function FileSourceView({
   }, [location.lineStart, navigationRevision]);
 
   return (
-    <div style={FRAME_STYLE}>
-      <div ref={hostRef} data-testid="file-source-editor" style={HOST_STYLE} />
-      <FileFind model={find} editor={viewRef} />
-      {ready ? null : <FilePanelLoading />}
-    </div>
+    <EditorQuoteMenu editor={viewRef} path={filename} editable={false}>
+      <div style={FRAME_STYLE}>
+        <div ref={hostRef} data-testid="file-source-editor" style={HOST_STYLE} />
+        <FileFind model={find} editor={viewRef} />
+        {ready ? null : <FilePanelLoading />}
+      </div>
+    </EditorQuoteMenu>
   );
 }
 

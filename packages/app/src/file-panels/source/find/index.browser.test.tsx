@@ -4,6 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { CoreRegistriesProvider } from "@/core-actions/testing";
 import { findShortcutPlatform } from "@/pane-find";
 import { createPaneFocusContextValue, PaneFocusProvider } from "@/panels/pane-context";
 import { i18n } from "@/i18n/i18next";
@@ -76,11 +77,13 @@ async function mountView(kind: ViewKind) {
       />
     );
   render(
-    <I18nextProvider i18n={i18n}>
-      <PaneFocusProvider value={PANE_FOCUS}>
-        <div style={FRAME}>{view}</div>
-      </PaneFocusProvider>
-    </I18nextProvider>,
+    <CoreRegistriesProvider>
+      <I18nextProvider i18n={i18n}>
+        <PaneFocusProvider value={PANE_FOCUS}>
+          <div style={FRAME}>{view}</div>
+        </PaneFocusProvider>
+      </I18nextProvider>
+    </CoreRegistriesProvider>,
   );
   await expect.element(page.getByTestId("file-source-editor")).toBeVisible();
 }

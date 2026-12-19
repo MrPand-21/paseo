@@ -180,6 +180,7 @@ const SHORTCUT_SECTIONS: readonly ShortcutSectionDefinition[] = [
         actionId: "paseo/message-input.focus",
         labelKey: "settings.shortcuts.help.focusMessageInput",
       },
+      { actionId: "paseo/quote.add-to-chat", labelKey: "quote.addToChat" },
       {
         actionId: "paseo/message-input.model-toggle",
         labelKey: "settings.shortcuts.help.toggleModelPicker",
