@@ -208,6 +208,7 @@ The app runs on iOS, Android, web (browser), and web (Electron desktop). Code is
 Find the complete daemon logs and traces in the $PASEO_HOME/daemon.log
 
 <!-- offbox:begin (written by offbox skill install --repo; edits inside are replaced) -->
+
 ## Offbox
 
 This repository runs on Offbox machines, two per git worktree: the
@@ -264,5 +265,5 @@ computer:
 - When offbox says a newer offbox is out, run `offbox update`: it installs
   the release Offbox signed, and the daemon moves to it by itself.
 - `offbox --help` has the rest. Never run `offbox allow` yourself: it sends the
-  user's secrets, so ask the user to.
+user's secrets, so ask the user to.
 <!-- offbox:end -->

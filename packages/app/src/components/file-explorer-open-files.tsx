@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import CopyX from "lucide-react-native/icons/copy-x";
 import X from "lucide-react-native/icons/x";
 import { MaterialFileIcon } from "@/components/material-file-icon";
 import {
@@ -33,6 +34,7 @@ const MAX_VISIBLE_ROWS = 8;
 const ROW_HEIGHT = WORKSPACE_FILE_ROW_VERTICAL_PADDING * 2 + 17;
 
 const ThemedX = withUnistyles(X);
+const ThemedCopyX = withUnistyles(CopyX);
 
 interface OpenFile {
   tabId: string;
@@ -188,6 +190,27 @@ export function FileExplorerOpenFiles() {
   const title = t("workspace.fileExplorer.openFiles");
   const closeLabel = t("workspace.tabs.menu.close");
   const closeAllLabel = t("workspace.fileExplorer.closeAll");
+  const revealsWithoutHover = useRevealsWithoutHover();
+  const isCompact = useIsCompactFormFactor();
+  const showsCloseAll = header.isHovered || revealsWithoutHover;
+  const closeAllButton = useMemo(
+    () => (
+      <View style={[styles.closeSlot, !showsCloseAll && styles.closeSlotHidden]}>
+        <ToolbarButton
+          label={closeAllLabel}
+          compact={isCompact}
+          onPress={closeAll}
+          testID="file-explorer-open-files-close-all"
+        >
+          <ThemedCopyX
+            size={paneContentToolbarIconSize(isCompact)}
+            uniProps={mutedIconColorMapping}
+          />
+        </ToolbarButton>
+      </View>
+    ),
+    [closeAll, closeAllLabel, isCompact, showsCloseAll],
+  );
 
   if (openFiles.length === 0) {
     return null;
@@ -211,17 +234,7 @@ export function FileExplorerOpenFiles() {
         accessibilityState={headerAccessibilityState}
         aria-expanded={!collapsed}
         pressTestID="file-explorer-open-files-header"
-        actions={
-          <Pressable
-            onPress={closeAll}
-            accessibilityRole="button"
-            accessibilityLabel={closeAllLabel}
-            style={styles.closeAll}
-            testID="file-explorer-open-files-close-all"
-          >
-            <Text style={styles.closeAllText}>{closeAllLabel}</Text>
-          </Pressable>
-        }
+        actions={closeAllButton}
       >
         <TreeChevron expanded={!collapsed} />
         <Text style={header.isHovered ? styles.titleLit : styles.title} numberOfLines={1}>
@@ -295,12 +308,6 @@ const styles = StyleSheet.create((theme) => {
       marginLeft: theme.spacing[1],
       marginRight: iconButtonChromeHang("small"),
     },
-    closeAll: {
-      paddingHorizontal: theme.spacing[1.5],
-      paddingVertical: theme.spacing[0.5],
-      borderRadius: theme.borderRadius.sm,
-    },
-    closeAllText: { ...title, color: theme.colors.foregroundMuted },
     closeSlotHidden: {
       opacity: 0,
       pointerEvents: "none",

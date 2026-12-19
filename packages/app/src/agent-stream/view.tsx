@@ -1275,6 +1275,10 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
       () => [...effectiveStreamItems, ...(effectiveStreamHead ?? [])],
       [effectiveStreamItems, effectiveStreamHead],
     );
+    const quoteTarget = useMemo(
+      () => ({ serverId: resolvedServerId, agentId }),
+      [resolvedServerId, agentId],
+    );
     return (
       <ChatFind
         agentId={agentId}
@@ -1287,10 +1291,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         visibleMessageIds={mountedMessageIds}
       >
         <ToolCallSheetProvider>
-          <AssistantSelectionCopySurface
-            style={stylesheet.container}
-            quoteTarget={{ serverId: resolvedServerId, agentId }}
-          >
+          <AssistantSelectionCopySurface style={stylesheet.container} quoteTarget={quoteTarget}>
             <MessageOuterSpacingProvider disableOuterSpacing>
               <ToolCallExpansionContext.Provider value={toolCallExpansion}>
                 <UserMessageExpansionContext.Provider value={userMessageExpansion}>

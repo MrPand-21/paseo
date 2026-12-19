@@ -1,7 +1,7 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 import {
   DEFAULT_OPENAI_MODEL,
   OpenAiError,
@@ -185,31 +185,42 @@ describe("createOpenAiClient", () => {
 });
 
 describe("readOpenAiConfig", () => {
-  function homeWith(config?: unknown): string {
-    const home = mkdtempSync(path.join(tmpdir(), "plaion-openai-"));
-    if (config !== undefined) writeFileSync(path.join(home, "plaion.json"), JSON.stringify(config));
+  const homes: string[] = [];
+
+  async function homeWith(config?: unknown): Promise<string> {
+    const home = await createTempDir("plaion-openai-");
+    homes.push(home);
+    if (config !== undefined) {
+      await writeFile(path.join(home, "plaion.json"), JSON.stringify(config));
+    }
     return home;
   }
 
-  it("prefers the environment over plaion.json", () => {
-    const home = homeWith({ openai: { apiKey: "file-key", model: "file-model" } });
+  afterEach(async () => {
+    await Promise.all(homes.splice(0).map(removeTempDir));
+  });
+
+  it("prefers the environment over plaion.json", async () => {
+    const home = await homeWith({ openai: { apiKey: "file-key", model: "file-model" } });
 
     expect(
-      readOpenAiConfig({
+      await readOpenAiConfig({
         paseoHome: home,
         env: { OPENAI_API_KEY: "env-key", PLAION_OPENAI_MODEL: "env-model" },
       }),
     ).toEqual({ apiKey: "env-key", model: "env-model" });
-    expect(readOpenAiConfig({ paseoHome: home, env: {} })).toEqual({
+    expect(await readOpenAiConfig({ paseoHome: home, env: {} })).toEqual({
       apiKey: "file-key",
       model: "file-model",
     });
   });
 
-  it("reads nothing when the file is missing or broken", () => {
+  it("reads nothing when the file is missing or broken", async () => {
     const empty = { apiKey: undefined, model: undefined };
-    expect(readOpenAiConfig({ paseoHome: homeWith(), env: {} })).toEqual(empty);
-    expect(readOpenAiConfig({ paseoHome: homeWith({ openai: 3 }), env: {} })).toEqual(empty);
+    expect(await readOpenAiConfig({ paseoHome: await homeWith(), env: {} })).toEqual(empty);
+    expect(await readOpenAiConfig({ paseoHome: await homeWith({ openai: 3 }), env: {} })).toEqual(
+      empty,
+    );
   });
 });
 

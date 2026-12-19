@@ -1355,15 +1355,17 @@ function restoreEmptyPanesInNode(
   explorerSidebarPaneId: string | null,
 ): SplitNodeInternal {
   if (node.kind === "pane") {
-    return node.pane.tabs.length > 0
-      ? node
-      : node.pane.id === explorerSidebarPaneId
-        ? createDefaultExplorerSidebarPane({ id: node.pane.id, hidden: node.pane.hidden })
-        : createPaneNode({
-            id: node.pane.id,
-            tabs: [createNewWorkspaceTab()],
-            hidden: node.pane.hidden,
-          });
+    if (node.pane.tabs.length > 0) {
+      return node;
+    }
+    if (node.pane.id === explorerSidebarPaneId) {
+      return createDefaultExplorerSidebarPane({ id: node.pane.id, hidden: node.pane.hidden });
+    }
+    return createPaneNode({
+      id: node.pane.id,
+      tabs: [createNewWorkspaceTab()],
+      hidden: node.pane.hidden,
+    });
   }
   return createGroupNode({
     id: node.group.id,

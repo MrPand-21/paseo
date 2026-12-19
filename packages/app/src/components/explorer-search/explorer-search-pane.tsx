@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import { useCallback, useEffect, useMemo, useRef, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import CaseSensitive from "lucide-react-native/icons/case-sensitive";
 import Regex from "lucide-react-native/icons/regex";
@@ -22,7 +22,9 @@ import {
   ToolbarControls,
 } from "@/components/ui/pane-content-toolbar";
 import { PressRow } from "@/components/ui/press-row";
-import { EditingTextInput, type EditingTextInputHandle } from "@/components/ui/text-input";
+import { SearchField } from "@/components/ui/search-field";
+import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
+import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import type { WorkspaceRef } from "@/workspace/ref";
 import { flattenSearchGroups, groupSearchMatches, type SearchListRow } from "./group-matches";
@@ -31,7 +33,11 @@ import {
   useExplorerSearchStore,
   type ExplorerSearchScope,
 } from "./store";
-import { useExplorerSearch, type ExplorerSearchResult } from "./use-explorer-search";
+import {
+  useExplorerSearch,
+  type ExplorerSearchResult,
+  type ExplorerSearchState,
+} from "./use-explorer-search";
 
 const ThemedCaseSensitive = withUnistyles(CaseSensitive);
 const ThemedWholeWord = withUnistyles(WholeWord);
@@ -41,32 +47,6 @@ interface ExplorerSearchPaneProps {
   workspace: WorkspaceRef;
   workspaceRoot: string;
   onOpenMatch: (path: string, line: number) => void;
-}
-
-function ScopeButton({
-  scope,
-  selected,
-  label,
-  onSelect,
-}: {
-  scope: ExplorerSearchScope;
-  selected: boolean;
-  label: string;
-  onSelect: (scope: ExplorerSearchScope) => void;
-}) {
-  const handlePress = useCallback(() => onSelect(scope), [onSelect, scope]);
-  const accessibilityState = useMemo(() => ({ selected }), [selected]);
-  return (
-    <Pressable
-      onPress={handlePress}
-      accessibilityRole="button"
-      accessibilityState={accessibilityState}
-      style={[styles.scopeButton, selected && styles.scopeButtonSelected]}
-      testID={`explorer-search-scope-${scope}`}
-    >
-      <Text style={selected ? styles.scopeTextSelected : styles.scopeText}>{label}</Text>
-    </Pressable>
-  );
 }
 
 function MatchRow({
@@ -170,8 +150,23 @@ export function ExplorerSearchPane({
     [setOptions, workspace.key],
   );
 
-  const result: ExplorerSearchResult | null =
-    state.status === "done" ? state : state.status === "searching" ? state.previous : null;
+  const scopeOptions = useMemo<SegmentedControlOption<ExplorerSearchScope>[]>(
+    () => [
+      {
+        value: "file",
+        label: t("workspace.fileExplorer.search.scopeFile"),
+        testID: "explorer-search-scope-file",
+      },
+      {
+        value: "repository",
+        label: t("workspace.fileExplorer.search.scopeRepository"),
+        testID: "explorer-search-scope-repository",
+      },
+    ],
+    [t],
+  );
+
+  const result = shownResult(state);
   const rows = useMemo(
     () => (result ? flattenSearchGroups(groupSearchMatches(result.matches)) : []),
     [result],
@@ -192,18 +187,24 @@ export function ExplorerSearchPane({
   return (
     <View style={styles.pane} testID="explorer-search-pane">
       <View style={styles.header}>
-        <View style={styles.inputFrame}>
-          <EditingTextInput
-            ref={inputRef}
-            initialValue={options.query}
-            onChangeText={handleChangeText}
-            placeholder={t("workspace.fileExplorer.search.placeholder")}
-            placeholderTone="extraMuted"
-            autoCapitalize="none"
-            autoCorrect={false}
-            spellCheck={false}
-            style={styles.input}
-            testID="explorer-search-input"
+        <SearchField
+          ref={inputRef}
+          size="sm"
+          fullWidth
+          value={options.query}
+          onChangeText={handleChangeText}
+          placeholder={t("workspace.fileExplorer.search.placeholder")}
+          clearAccessibilityLabel={t("workspace.fileExplorer.filter.clear")}
+          testID="explorer-search-input"
+          clearTestID="explorer-search-clear"
+        />
+        <View style={styles.optionsRow}>
+          <SegmentedControl
+            size="sm"
+            options={scopeOptions}
+            value={options.scope}
+            onValueChange={handleScope}
+            testID="explorer-search-scope"
           />
           <ToolbarControls>
             <ToolbarButton
@@ -234,20 +235,6 @@ export function ExplorerSearchPane({
               <ThemedRegex size={iconSize} uniProps={mutedIconColorMapping} />
             </ToolbarButton>
           </ToolbarControls>
-        </View>
-        <View style={styles.scopeRow}>
-          <ScopeButton
-            scope="file"
-            selected={options.scope === "file"}
-            label={t("workspace.fileExplorer.search.scopeFile")}
-            onSelect={handleScope}
-          />
-          <ScopeButton
-            scope="repository"
-            selected={options.scope === "repository"}
-            label={t("workspace.fileExplorer.search.scopeRepository")}
-            onSelect={handleScope}
-          />
         </View>
       </View>
       {options.scope === "file" && activeFilePath ? (
@@ -291,8 +278,14 @@ export function ExplorerSearchPane({
   );
 }
 
+function shownResult(state: ExplorerSearchState): ExplorerSearchResult | null {
+  if (state.status === "done") return state;
+  if (state.status === "searching") return state.previous;
+  return null;
+}
+
 function describeState(
-  state: ReturnType<typeof useExplorerSearch>["state"],
+  state: ExplorerSearchState,
   scope: ExplorerSearchScope,
   t: TFunction,
 ): { text: string; detail?: string; isError?: boolean; testID: string } | null {
@@ -339,41 +332,11 @@ const styles = StyleSheet.create((theme) => ({
     paddingTop: theme.spacing[2],
     paddingBottom: theme.spacing[1.5],
   },
-  inputFrame: {
+  optionsRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: theme.colors.surface2,
-    borderRadius: theme.borderRadius.sm,
-    borderWidth: theme.borderWidth[1],
-    borderColor: theme.colors.border,
-    paddingLeft: theme.spacing[1.5],
-    paddingRight: theme.spacing[0.5],
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.base,
-    paddingVertical: theme.spacing[1.5],
-    outlineWidth: 0,
-    outlineColor: "transparent",
-  },
-  scopeRow: { flexDirection: "row", gap: theme.spacing[1] },
-  scopeButton: {
-    paddingHorizontal: theme.spacing[2],
-    paddingVertical: theme.spacing[0.5],
-    borderRadius: theme.borderRadius.sm,
-  },
-  scopeButtonSelected: { backgroundColor: theme.colors.surfaceSidebarHover },
-  scopeText: {
-    color: theme.colors.foregroundMuted,
-    fontSize: theme.fontSize.sm,
-    userSelect: "none",
-  },
-  scopeTextSelected: {
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.sm,
-    userSelect: "none",
+    justifyContent: "space-between",
+    gap: theme.spacing[1.5],
   },
   scopeHint: {
     color: theme.colors.foregroundMuted,

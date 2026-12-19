@@ -141,6 +141,9 @@ describe.skipIf(isPlatform("win32"))("searching a workspace", () => {
   const hits = (result: Awaited<ReturnType<typeof search>>) =>
     result.matches.map((match) => `${match.path}:${match.line}`).sort();
 
+  const matchAt = (result: Awaited<ReturnType<typeof search>>, file: string, line: number) =>
+    result.matches.find((match) => match.path === file && match.line === line);
+
   const engines = [
     ["git", ["git"]],
     ["scan", ["scan"]],
@@ -174,7 +177,7 @@ describe.skipIf(isPlatform("win32"))("searching a workspace", () => {
 
     it("marks each hit in the line it returns", async () => {
       const result = await run({ query: "needle", caseSensitive: true });
-      const line = result.matches.find((match) => match.path === "b.md" && match.line === 2);
+      const line = matchAt(result, "b.md", 2);
       expect(line?.text).toBe("indented needle here");
       const [start, end] = line?.ranges[0] ?? [0, 0];
       expect(line?.text.slice(start, end)).toBe("needle");

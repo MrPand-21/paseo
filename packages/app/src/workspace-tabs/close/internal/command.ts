@@ -696,6 +696,28 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
     return removed;
   }
 
+  /** Close all files asks only when a file has unsaved edits to lose. */
+  async function confirmBulkClose(input: {
+    prompt: keyof typeof BULK_CLOSE_PROMPTS;
+    message: string;
+    modifiedCount: number;
+  }): Promise<boolean> {
+    const { prompt, message, modifiedCount } = input;
+    if (prompt === "files" && modifiedCount === 0) {
+      return true;
+    }
+    return ports.confirm({
+      title: i18n.t(BULK_CLOSE_PROMPTS[prompt].titleKey),
+      message:
+        modifiedCount > 0
+          ? `${message}\n\n${i18n.t("workspace.tabs.confirmations.bulkUnsaved", { count: modifiedCount })}`
+          : message,
+      confirmLabel: i18n.t("workspace.tabs.confirmations.close"),
+      cancelLabel: i18n.t("workspace.tabs.confirmations.cancel"),
+      destructive: true,
+    });
+  }
+
   /** One prompt for the whole set. Resolves false when the user declines it. */
   async function closeTogether(
     workspaceKey: string,
@@ -711,7 +733,7 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
     if (tabsToClose.length === 0) {
       return true;
     }
-    const { titleKey, logLabel } = BULK_CLOSE_PROMPTS[prompt];
+    const { logLabel } = BULK_CLOSE_PROMPTS[prompt];
 
     const groups = classifyBulkClosableTabs(tabsToClose, (agentId) =>
       getAgentClosePolicy(serverId, agentId).policy.kind === "layout-only"
@@ -724,20 +746,7 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
         getWorkspacePanelAttributes(workspaceKey, tab.tabId).modified,
     ).length;
     const message = buildBulkCloseConfirmationMessage(groups, BULK_CLOSE_LABELS);
-    // Close all files asks only when a file has unsaved edits to lose.
-    const needsPrompt = prompt !== "files" || modifiedCount > 0;
-    const confirmed =
-      !needsPrompt ||
-      (await ports.confirm({
-        title: i18n.t(titleKey),
-        message:
-          modifiedCount > 0
-            ? `${message}\n\n${i18n.t("workspace.tabs.confirmations.bulkUnsaved", { count: modifiedCount })}`
-            : message,
-        confirmLabel: i18n.t("workspace.tabs.confirmations.close"),
-        cancelLabel: i18n.t("workspace.tabs.confirmations.cancel"),
-        destructive: true,
-      }));
+    const confirmed = await confirmBulkClose({ prompt, message, modifiedCount });
     if (!confirmed) {
       return false;
     }

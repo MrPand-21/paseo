@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
@@ -51,9 +51,9 @@ function nonEmpty(value: string | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-function readConfigFile(paseoHome: string): OpenAiConfig {
+async function readConfigFile(paseoHome: string): Promise<OpenAiConfig> {
   try {
-    const raw = readFileSync(path.join(paseoHome, "plaion.json"), "utf8");
+    const raw = await readFile(path.join(paseoHome, "plaion.json"), "utf8");
     const parsed = PlaionConfigFileSchema.safeParse(JSON.parse(raw));
     return parsed.success ? (parsed.data.openai ?? {}) : {};
   } catch {
@@ -65,12 +65,12 @@ function readConfigFile(paseoHome: string): OpenAiConfig {
  * Environment wins over the file. The file is `plaion.json` in the Paseo home, kept apart from
  * the daemon's own config so the key never travels with the settings the app can read.
  */
-export function readOpenAiConfig(input: {
+export async function readOpenAiConfig(input: {
   paseoHome: string;
   env?: NodeJS.ProcessEnv;
-}): OpenAiConfig {
+}): Promise<OpenAiConfig> {
   const env = input.env ?? process.env;
-  const file = readConfigFile(input.paseoHome);
+  const file = await readConfigFile(input.paseoHome);
   return {
     apiKey: nonEmpty(env.OPENAI_API_KEY) ?? nonEmpty(file.apiKey),
     model: nonEmpty(env.PLAION_OPENAI_MODEL) ?? nonEmpty(file.model),

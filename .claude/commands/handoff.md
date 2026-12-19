@@ -3,6 +3,7 @@ description: Send this session to your Offbox runner, where it goes on while you
 disable-model-invocation: true
 allowed-tools: Bash(offbox handoff --arm:*)
 ---
+
 The user is leaving and wants this Claude Code session to go on without them,
 on their Offbox runner (`offbox handoff`). There nobody is at its terminal.
 

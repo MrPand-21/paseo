@@ -93,15 +93,16 @@ export function useExplorerSearch(input: {
           signal: controller.signal,
         })
         .then((response) => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted) return null;
           const { error, matches, fileCount, truncated } = response;
-          if (error?.code === "cancelled") return;
+          if (error?.code === "cancelled") return null;
           setAnswer({
             key,
             state: error
               ? { status: "error", code: error.code, message: error.message }
               : { status: "done", matches, fileCount, truncated },
           });
+          return null;
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;

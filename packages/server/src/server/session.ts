@@ -3904,6 +3904,16 @@ export class Session {
     }
   }
 
+  private dispatchPlaionAiMessage(
+    msg: SessionInboundMessage,
+    source?: object,
+  ): Promise<void> | undefined {
+    if (msg.type === "plaion.ai.commit_recap.request") {
+      return this.handlePlaionCommitRecapRequest(msg, source);
+    }
+    return undefined;
+  }
+
   private dispatchAgentTimelineMessage(
     msg: SessionInboundMessage,
     source?: object,
@@ -3919,8 +3929,6 @@ export class Session {
         return this.handleAgentTimelineListPromptsRequest(msg, source);
       case "plaion.composer.suggest_next_message.request":
         return this.handlePlaionSuggestNextMessageRequest(msg, source);
-      case "plaion.ai.commit_recap.request":
-        return this.handlePlaionCommitRecapRequest(msg, source);
       case "agent.provider_subagents.list.request":
         return this.handleProviderSubagentListRequest(msg);
       case "agent.provider_subagents.archive.request":
@@ -3972,7 +3980,7 @@ export class Session {
       case "agent.fork_context.request":
         return this.handleAgentForkContextRequest(msg);
       default:
-        return undefined;
+        return this.dispatchPlaionAiMessage(msg, source);
     }
   }
 
@@ -10746,6 +10754,7 @@ export class Session {
     msg: PlaionCommitRecapRequest,
     source?: object,
   ): Promise<void> {
+    const config = await readOpenAiConfig({ paseoHome: this.paseoHome });
     const response = await answerCommitRecapRequest(msg, {
       readDiff: async (cwd) => {
         const diff = await this.workspaceGitService.getCheckoutDiff(cwd, {
@@ -10754,7 +10763,7 @@ export class Session {
         });
         return { files: (diff.structured ?? []).map((file) => file.path), patch: diff.diff };
       },
-      createClient: () => createOpenAiClient(readOpenAiConfig({ paseoHome: this.paseoHome })),
+      createClient: () => createOpenAiClient(config),
       logger: this.sessionLogger,
     });
     this.emitForSource(response, source);

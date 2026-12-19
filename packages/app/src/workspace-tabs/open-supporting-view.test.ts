@@ -207,6 +207,7 @@ describe("autoOpenWorkspacePullRequest", () => {
     const after = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
     const explorer = findPaneById(after.root, "explorer")!;
     expect(explorer.tabIds).toEqual([
+      "search",
       "files",
       "changes_tree",
       "pull_request",
@@ -332,6 +333,6 @@ describe("automatic PR placement", () => {
         useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY].root,
         "explorer",
       )!.tabIds,
-    ).toEqual(["files", "pull_request"]);
+    ).toEqual(["search", "files", "pull_request"]);
   });
 });

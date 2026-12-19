@@ -73,7 +73,7 @@ export function AssistantSelectionCopySurface({
   const copySelection = useCallback(() => {
     if (!offer) return;
     void copyToClipboard(offer.quote.text).then(() => toast?.copied());
-  }, [offer, t, toast]);
+  }, [offer, toast]);
 
   return (
     <div ref={rootRef} onCopy={handleCopy} style={DISPLAY_CONTENTS}>
