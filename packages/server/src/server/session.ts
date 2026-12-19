@@ -259,6 +259,9 @@ import {
   createAgentStructuredTextGeneration,
   createGitMetadataGenerator,
 } from "./session/checkout/git-metadata-generator.js";
+import type { PlaionCommitRecapRequest } from "@getpaseo/protocol/plaion/ai";
+import { createOpenAiClient, readOpenAiConfig } from "./plaion/ai/openai-client.js";
+import { answerCommitRecapRequest } from "./plaion/commit-recap.js";
 import {
   SUGGESTION_TIMELINE_TAIL_ROWS,
   answerSuggestNextMessageRequest,
@@ -3910,6 +3913,8 @@ export class Session {
         return this.handleAgentTimelineListPromptsRequest(msg, source);
       case "plaion.composer.suggest_next_message.request":
         return this.handlePlaionSuggestNextMessageRequest(msg, source);
+      case "plaion.ai.commit_recap.request":
+        return this.handlePlaionCommitRecapRequest(msg, source);
       case "agent.provider_subagents.list.request":
         return this.handleProviderSubagentListRequest(msg);
       case "agent.provider_subagents.archive.request":
@@ -10726,6 +10731,24 @@ export class Session {
         readDaemonConfig: () => this.readStructuredGenerationDaemonConfig(),
         logger: this.sessionLogger,
       }),
+      logger: this.sessionLogger,
+    });
+    this.emitForSource(response, source);
+  }
+
+  private async handlePlaionCommitRecapRequest(
+    msg: PlaionCommitRecapRequest,
+    source?: object,
+  ): Promise<void> {
+    const response = await answerCommitRecapRequest(msg, {
+      readDiff: async (cwd) => {
+        const diff = await this.workspaceGitService.getCheckoutDiff(cwd, {
+          mode: "uncommitted",
+          includeStructured: true,
+        });
+        return { files: (diff.structured ?? []).map((file) => file.path), patch: diff.diff };
+      },
+      createClient: () => createOpenAiClient(readOpenAiConfig({ paseoHome: this.paseoHome })),
       logger: this.sessionLogger,
     });
     this.emitForSource(response, source);

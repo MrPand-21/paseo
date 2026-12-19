@@ -1039,6 +1039,12 @@ export const fr: TranslationResources = {
       commitBox: {
         label: "Message du commit",
         placeholder: "Message, ou laissez vide pour en générer un",
+        recap: "Générer un résumé",
+        recapFailed: "Impossible de générer le résumé.",
+      },
+      smartButton: {
+        sync: "Synchroniser",
+        upToDate: "À jour",
       },
       actions: {
         moreOptions: "Plus d’options",

@@ -1025,6 +1025,12 @@ export const en = {
       commitBox: {
         label: "Commit message",
         placeholder: "Message, or leave empty to generate one",
+        recap: "Generate recap",
+        recapFailed: "Could not generate a recap.",
+      },
+      smartButton: {
+        sync: "Sync",
+        upToDate: "Up to date",
       },
       actions: {
         moreOptions: "More options",

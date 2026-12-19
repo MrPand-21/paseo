@@ -1029,6 +1029,12 @@ export const ko: TranslationResources = {
       commitBox: {
         label: "커밋 메시지",
         placeholder: "메시지 (비워 두면 자동 생성)",
+        recap: "요약 생성",
+        recapFailed: "요약을 생성하지 못했습니다.",
+      },
+      smartButton: {
+        sync: "동기화",
+        upToDate: "최신 상태",
       },
       actions: {
         moreOptions: "옵션 더 보기",

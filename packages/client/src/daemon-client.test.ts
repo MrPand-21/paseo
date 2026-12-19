@@ -2258,6 +2258,37 @@ test("asks for the composer's next-message suggestion", async () => {
   await expect(responsePromise).resolves.toMatchObject({ suggestion: "Run the tests" });
 });
 
+test("asks the daemon for a commit recap", async () => {
+  const logger = createMockLogger();
+  const mock = createMockTransport();
+  const client = new DaemonClient({
+    url: "ws://test",
+    clientId: "clsk_unit_test",
+    logger,
+    reconnect: { enabled: false },
+    transportFactory: () => mock.transport,
+  });
+  clients.push(client);
+
+  const connectPromise = client.connect();
+  mock.triggerOpen();
+  await connectPromise;
+
+  const responsePromise = client.requestPlaionCommitRecap({ cwd: "/repo" });
+
+  const sent = parseSentFrame(mock.sent[0]) as { type: string; cwd: string; requestId: string };
+  expect(sent).toMatchObject({ type: "plaion.ai.commit_recap.request", cwd: "/repo" });
+
+  mock.triggerMessage(
+    wrapSessionMessage({
+      type: "plaion.ai.commit_recap.response",
+      payload: { requestId: sent.requestId, message: "Count two", error: null },
+    }),
+  );
+
+  await expect(responsePromise).resolves.toMatchObject({ message: "Count two", error: null });
+});
+
 test("honors explicit fetchAgents timeout below the session RPC default", async () => {
   useHeartbeatClock();
   const logger = createMockLogger();

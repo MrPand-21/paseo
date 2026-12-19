@@ -45,8 +45,6 @@ interface CommitSection {
   section: Locator;
   message: Locator;
   commit: Locator;
-  pull: Locator;
-  push: Locator;
   files: Locator;
 }
 
@@ -62,8 +60,6 @@ async function openCommitSection(page: Page): Promise<CommitSection> {
     section,
     message: section.getByTestId("changes-commit-message"),
     commit: section.getByTestId("changes-commit-button"),
-    pull: section.getByTestId("changes-pull-button"),
-    push: section.getByTestId("changes-push-button"),
     files: explorer.getByTestId(/^diff-tree-file-\d+$/),
   };
 }
@@ -71,7 +67,7 @@ async function openCommitSection(page: Page): Promise<CommitSection> {
 test("Changes pane commits with a typed message and pushes, and the header has no git button", async ({
   page,
 }, testInfo) => {
-  const { explorer, section, message, commit, pull, push, files } = await openCommitSection(page);
+  const { explorer, section, message, commit, files } = await openCommitSection(page);
   const uncommittedCount = explorer
     .getByTestId("workspace-tab-changes_tree")
     .getByTestId("workspace-tab-count");
@@ -85,20 +81,17 @@ test("Changes pane commits with a typed message and pushes, and the header has n
     });
   });
 
-  await test.step("A clean, synced workspace has nothing to commit, pull or push", async () => {
+  await test.step("A clean, synced workspace shows a disabled Up to date button", async () => {
     await expect(files).toHaveCount(0);
     await expect(commit).toBeDisabled();
-    await expect(pull).toBeDisabled();
-    await expect(push).toBeDisabled();
-    await push.hover();
-    await expect(page.getByTestId("changes-push-button-reason")).toContainText(
-      "there is nothing new to send",
-    );
+    await expect(commit).toContainText("Up to date");
   });
 
-  await test.step("The other git actions sit in the section's menu", async () => {
+  await test.step("Pull, Push and the other git actions sit in the section's menu", async () => {
     await section.getByTestId("changes-commit-more").click();
     const menu = page.getByTestId("changes-commit-more-menu");
+    await expect(menu.getByTestId("changes-menu-pull")).toBeVisible();
+    await expect(menu.getByTestId("changes-menu-push")).toBeVisible();
     await expect(menu.getByTestId("changes-menu-pull-and-push")).toBeVisible();
     await expect(menu.getByTestId("workspace-archive-action")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -110,6 +103,7 @@ test("Changes pane commits with a typed message and pushes, and the header has n
     await expect(files).toHaveCount(1, { timeout: 30_000 });
     await expect(uncommittedCount).toHaveText("1", { timeout: 30_000 });
     await expect(commit).toBeEnabled();
+    await expect(commit).toContainText("Commit");
 
     await message.fill("Count two\n\nThe total was off by one.");
     await explorer.screenshot({ path: testInfo.outputPath("changes-commit-section.png") });
@@ -118,7 +112,7 @@ test("Changes pane commits with a typed message and pushes, and the header has n
 
     await expect(message).toHaveValue("", { timeout: 30_000 });
     await expect(uncommittedCount).toHaveCount(0, { timeout: 30_000 });
-    await expect(commit).toBeDisabled();
+    await expect(commit).toContainText("Push ↑1", { timeout: 30_000 });
     expect(lastCommitSubject()).toBe("Count two");
     expect(git(["log", "-1", "--format=%b"])).toBe("The total was off by one.");
     expect(git(["status", "--porcelain"])).toBe("");
@@ -128,11 +122,12 @@ test("Changes pane commits with a typed message and pushes, and the header has n
     // "All changes" still lists the commit, because the remote does not have it yet.
     await expect(files).toHaveCount(1);
     expect(remoteCommitSubject()).toBe("Initial commit");
-    await expect(push).toBeEnabled({ timeout: 30_000 });
-    await push.click();
+    await expect(commit).toBeEnabled({ timeout: 30_000 });
+    await commit.click();
     await expect.poll(remoteCommitSubject, { timeout: 30_000 }).toBe("Count two");
     await expect(files).toHaveCount(0, { timeout: 30_000 });
-    await expect(push).toBeDisabled({ timeout: 30_000 });
+    await expect(commit).toBeDisabled({ timeout: 30_000 });
+    await expect(commit).toContainText("Up to date");
   });
 });
 

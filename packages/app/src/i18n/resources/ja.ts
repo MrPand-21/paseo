@@ -1033,6 +1033,12 @@ export const ja: TranslationResources = {
       commitBox: {
         label: "コミットメッセージ",
         placeholder: "メッセージ（空欄なら自動生成）",
+        recap: "要約を生成",
+        recapFailed: "要約を生成できませんでした。",
+      },
+      smartButton: {
+        sync: "同期",
+        upToDate: "最新",
       },
       actions: {
         moreOptions: "その他のオプション",

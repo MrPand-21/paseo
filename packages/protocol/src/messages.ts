@@ -174,6 +174,11 @@ import {
   LoopStopResponseSchema,
 } from "./loop/rpc-schemas.js";
 import {
+  PlaionAiFeatureFlags,
+  PlaionCommitRecapRequestSchema,
+  PlaionCommitRecapResponseSchema,
+} from "./plaion/ai.js";
+import {
   PlaionComposerSuggestNextMessageRequestSchema,
   PlaionComposerSuggestNextMessageResponseSchema,
 } from "./plaion/rpc-schemas.js";
@@ -4313,6 +4318,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   FileUploadRequestSchema,
   PlaionFileEntryMoveRequestSchema,
   PlaionFileEntryImportRequestSchema,
+  PlaionCommitRecapRequestSchema,
   ClearAgentAttentionMessageSchema,
   ClientHeartbeatMessageSchema,
   PingMessageSchema,
@@ -4827,6 +4833,7 @@ export const ServerInfoStatusPayloadSchema = z
         // COMPAT(fsEntryOps): added in v0.3.0, remove gate after 2027-02-08.
         fsEntryOps: z.boolean().optional(),
         ...PlaionFileFeatureFlags,
+        ...PlaionAiFeatureFlags,
         // COMPAT(fsEntryDuplicate): added in v0.3.0, remove gate after 2027-02-09.
         fsEntryDuplicate: z.boolean().optional(),
         // COMPAT(checkoutDiscardChanges): added in v0.3.0, remove gate after 2027-02-08.
@@ -8874,6 +8881,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   FileUploadResponseSchema,
   PlaionFileEntryMoveResponseSchema,
   PlaionFileEntryImportResponseSchema,
+  PlaionCommitRecapResponseSchema,
   ListProviderModelsResponseMessageSchema,
   ListProviderModesResponseMessageSchema,
   ListProviderFeaturesResponseMessageSchema,
