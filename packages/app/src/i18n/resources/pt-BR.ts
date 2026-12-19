@@ -696,6 +696,12 @@ export const ptBR: TranslationResources = {
         showHiddenFiles: "Mostrar arquivos ocultos",
       },
       openFiles: "Arquivos abertos",
+      drop: {
+        tooLarge: '"{{name}}" passa do limite de {{limit}} para arrastar e soltar.',
+        sourceChanged: '"{{name}}" mudou durante a movimentação e ficou onde estava.',
+        folderMoveUnsupported: "Ainda não é possível mover pastas arrastando.",
+        foldersSkipped: "Ainda não é possível soltar pastas aqui. Ignoradas: {{names}}.",
+      },
       empty: {
         noFiles: "Nenhum arquivo",
         noVisibleFiles: "Nenhum arquivo visível",

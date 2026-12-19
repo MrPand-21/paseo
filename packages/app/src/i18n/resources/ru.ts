@@ -699,6 +699,12 @@ export const ru: TranslationResources = {
         showHiddenFiles: "Показать скрытые файлы",
       },
       openFiles: "Открытые файлы",
+      drop: {
+        tooLarge: "«{{name}}» превышает лимит {{limit}} для перетаскивания.",
+        sourceChanged: "«{{name}}» изменился во время перемещения и остался на месте.",
+        folderMoveUnsupported: "Папки пока нельзя перемещать перетаскиванием.",
+        foldersSkipped: "Папки пока нельзя перетаскивать сюда. Пропущено: {{names}}.",
+      },
       empty: {
         noFiles: "Нет файлов",
         noVisibleFiles: "Нет видимых файлов",

@@ -697,6 +697,12 @@ export const ja: TranslationResources = {
         showHiddenFiles: "隠しファイルを表示",
       },
       openFiles: "開いているファイル",
+      drop: {
+        tooLarge: "「{{name}}」はドラッグ＆ドロップの上限 {{limit}} を超えています。",
+        sourceChanged: "「{{name}}」は移動中に変更されたため、元の場所に残しました。",
+        folderMoveUnsupported: "フォルダーのドラッグ移動にはまだ対応していません。",
+        foldersSkipped: "フォルダーのドロップにはまだ対応していません。スキップ: {{names}}",
+      },
       empty: {
         noFiles: "ファイルなし",
         noVisibleFiles: "表示可能なファイルなし",

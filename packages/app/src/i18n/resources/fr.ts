@@ -697,6 +697,12 @@ export const fr: TranslationResources = {
         showHiddenFiles: "Afficher les fichiers cachés",
       },
       openFiles: "Fichiers ouverts",
+      drop: {
+        tooLarge: "« {{name}} » dépasse la limite de {{limit}} du glisser-déposer.",
+        sourceChanged: "« {{name}} » a changé pendant le déplacement et est resté à sa place.",
+        folderMoveUnsupported: "Les dossiers ne peuvent pas encore être déplacés par glissement.",
+        foldersSkipped: "Les dossiers ne peuvent pas encore être déposés ici. Ignorés : {{names}}.",
+      },
       empty: {
         noFiles: "Aucun fichier",
         noVisibleFiles: "Aucun fichier visible",

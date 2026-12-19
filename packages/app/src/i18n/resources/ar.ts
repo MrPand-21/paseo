@@ -699,6 +699,12 @@ export const ar: TranslationResources = {
         showHiddenFiles: "إظهار الملفات المخفية",
       },
       openFiles: "الملفات المفتوحة",
+      drop: {
+        tooLarge: 'يتجاوز "{{name}}" حد السحب والإفلات البالغ {{limit}}.',
+        sourceChanged: 'تغيّر "{{name}}" أثناء النقل فبقي في مكانه.',
+        folderMoveUnsupported: "لا يمكن نقل المجلدات بالسحب حتى الآن.",
+        foldersSkipped: "لا يمكن إفلات المجلدات هنا حتى الآن. تم تخطي: {{names}}.",
+      },
       empty: {
         noFiles: "لا توجد ملفات",
         noVisibleFiles: "لا توجد ملفات مرئية",

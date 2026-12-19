@@ -690,6 +690,12 @@ export const en = {
         showHiddenFiles: "Show hidden files",
       },
       openFiles: "Open files",
+      drop: {
+        tooLarge: '"{{name}}" is over the {{limit}} limit for drag and drop.',
+        sourceChanged: '"{{name}}" changed during the move and was left where it was.',
+        folderMoveUnsupported: "Folders can't be moved by dragging yet.",
+        foldersSkipped: "Folders can't be dropped in yet. Skipped: {{names}}.",
+      },
       empty: {
         noFiles: "No files",
         noVisibleFiles: "No visible files",

@@ -86,6 +86,7 @@ import {
   DIRECTORY_LISTING_INVALIDATED,
   type DirectoryListingResult,
 } from "@/file-explorer/directory-listings";
+import { FileTreeDropTarget } from "@/file-explorer/drop/target";
 import { isHiddenExplorerPath } from "@/file-explorer/visibility";
 import {
   flattenExplorerTree,
@@ -1506,6 +1507,11 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
               />
             )}
             {listRows.length > 0 ? scrollbar.overlay : null}
+            <FileTreeDropTarget
+              workspace={workspace}
+              workspaceRoot={workspaceRoot}
+              rows={listRows}
+            />
           </RootCreationContextTarget>
           {onNewEntryAtRoot ? (
             <FileActionsContextMenuContent

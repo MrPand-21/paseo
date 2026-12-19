@@ -691,6 +691,12 @@ export const zhCN: TranslationResources = {
         showHiddenFiles: "显示隐藏文件",
       },
       openFiles: "打开的文件",
+      drop: {
+        tooLarge: "“{{name}}”超过了拖放的 {{limit}} 上限。",
+        sourceChanged: "“{{name}}”在移动过程中发生了更改，已保留在原处。",
+        folderMoveUnsupported: "暂不支持通过拖动移动文件夹。",
+        foldersSkipped: "暂不支持拖入文件夹。已跳过：{{names}}。",
+      },
       empty: {
         noFiles: "没有文件",
         noVisibleFiles: "没有可见文件",

@@ -697,6 +697,12 @@ export const es: TranslationResources = {
         showHiddenFiles: "Mostrar archivos ocultos",
       },
       openFiles: "Archivos abiertos",
+      drop: {
+        tooLarge: '"{{name}}" supera el límite de {{limit}} para arrastrar y soltar.',
+        sourceChanged: '"{{name}}" cambió durante el traslado y se quedó donde estaba.',
+        folderMoveUnsupported: "Todavía no se pueden mover carpetas arrastrándolas.",
+        foldersSkipped: "Todavía no se pueden soltar carpetas aquí. Omitidas: {{names}}.",
+      },
       empty: {
         noFiles: "Sin archivos",
         noVisibleFiles: "No hay archivos visibles",

@@ -692,6 +692,12 @@ export const ko: TranslationResources = {
         showHiddenFiles: "숨겨진 파일 표시",
       },
       openFiles: "열린 파일",
+      drop: {
+        tooLarge: '"{{name}}"이(가) 드래그 앤 드롭 한도 {{limit}}를 초과합니다.',
+        sourceChanged: '"{{name}}"이(가) 이동 중에 변경되어 원래 위치에 그대로 두었습니다.',
+        folderMoveUnsupported: "폴더는 아직 드래그로 이동할 수 없습니다.",
+        foldersSkipped: "폴더는 아직 여기에 놓을 수 없습니다. 건너뜀: {{names}}",
+      },
       empty: {
         noFiles: "파일 없음",
         noVisibleFiles: "표시되는 파일이 없습니다.",
