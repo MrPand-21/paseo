@@ -37,6 +37,11 @@ describe("buildPlaionSearchMatcher", () => {
     expect(buildPlaionSearchMatcher({ ...base, regex: true, query: "(" }).ok).toBe(false);
   });
 
+  it("gives the reason without the pattern it built around the query", () => {
+    const built = buildPlaionSearchMatcher({ ...base, regex: true, wholeWord: true, query: "(a" });
+    expect(built).toEqual({ ok: false, message: "Unterminated group" });
+  });
+
   it("skips empty hits without looping", () => {
     expect(ranges({ regex: true, query: "x*" }, "axxb")).toEqual([[1, 3]]);
   });
