@@ -46,7 +46,7 @@ export const CORE_ACTIONS: readonly CoreActionDefinition[] = [
   { id: "paseo/workspace.tab.target.changes", title: "Changes", context: "workspace" },
   { id: "paseo/workspace.tab.target.files", title: "Files", context: "workspace" },
   { id: "paseo/workspace.terminal.new", title: "New terminal", context: "workspace" },
-  { id: "paseo/workspace.terminal.new.below", title: "New terminal below", context: "workspace" },
+  { id: "paseo/workspace.terminal.toggle", title: "Toggle terminal", context: "workspace" },
   { id: "paseo/workspace.tab.close-current", title: "Close current tab", context: "workspace" },
   { id: "paseo/workspace.tab.reopen-closed", title: "Reopen closed tab", context: "workspace" },
   { id: "paseo/workspace.tab.navigate.index", title: "Jump to tab", context: "workspace" },

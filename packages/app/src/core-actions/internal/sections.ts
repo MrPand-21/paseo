@@ -78,8 +78,8 @@ const SHORTCUT_SECTIONS: readonly ShortcutSectionDefinition[] = [
       { actionId: "paseo/workspace.tab.target.agent", labelKey: "workspace.tabs.actions.newAgent" },
       { actionId: "paseo/workspace.terminal.new", labelKey: "settings.shortcuts.help.newTerminal" },
       {
-        actionId: "paseo/workspace.terminal.new.below",
-        labelKey: "settings.shortcuts.help.newTerminalBelow",
+        actionId: "paseo/workspace.terminal.toggle",
+        labelKey: "settings.shortcuts.help.toggleTerminal",
       },
       {
         actionId: "paseo/workspace.tab.target.browser",

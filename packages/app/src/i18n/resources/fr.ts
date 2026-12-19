@@ -3486,7 +3486,7 @@ export const fr: TranslationResources = {
         moveTabDown: "Déplacer l’onglet vers le bas",
         closePane: "Fermer le panneau",
         newTerminal: "Nouveau terminal",
-        newTerminalBelow: "Nouveau terminal en bas",
+        toggleTerminal: "Afficher/masquer le terminal",
         searchFiles: "Rechercher des fichiers",
         toggleCommandCenter: "Afficher/masquer la palette de commandes",
         showArchived: "Afficher les archives",

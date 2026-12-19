@@ -584,12 +584,12 @@ function buildCreationContributions(
   if (source.capabilities.canSplitPanes) {
     contributions.push(
       buildQueryAction(source, {
-        id: "tab:new-terminal-below",
+        id: "tab:toggle-terminal",
         rank: 2.5,
-        title: "New terminal below",
-        keywords: ["terminal", "shell", "console", "panel", "bottom"],
+        title: "Toggle terminal",
+        keywords: ["terminal", "shell", "console", "panel", "bottom", "dock"],
         icon: source.icons.newTerminal,
-        actionId: "paseo/workspace.terminal.new.below",
+        actionId: "paseo/workspace.terminal.toggle",
       }),
     );
   }

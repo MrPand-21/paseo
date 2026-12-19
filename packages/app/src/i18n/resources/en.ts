@@ -3512,7 +3512,7 @@ export const en = {
         moveTabDown: "Move tab down",
         closePane: "Close pane",
         newTerminal: "New terminal",
-        newTerminalBelow: "New terminal below",
+        toggleTerminal: "Toggle terminal",
         searchFiles: "Search files",
         toggleCommandCenter: "Toggle command center",
         showArchived: "Show archived",

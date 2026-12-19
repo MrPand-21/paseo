@@ -3313,7 +3313,7 @@ export const zhCN: TranslationResources = {
         moveTabDown: "向下移动标签",
         closePane: "关闭窗格",
         newTerminal: "新建终端",
-        newTerminalBelow: "在下方新建终端",
+        toggleTerminal: "切换终端",
         searchFiles: "搜索文件",
         toggleCommandCenter: "切换命令中心",
         showArchived: "显示已归档",

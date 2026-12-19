@@ -226,7 +226,7 @@ import { BAR_HEIGHT, supportsDesktopPaneSplits, useIsCompactFormFactor } from "@
 import { getIsElectron, isNative, isWeb } from "@/constants/platform";
 import { buildHostRootRoute, buildSettingsHostRoute } from "@/utils/host-routes";
 import { useWorkspaceTerminals } from "@/screens/workspace/terminals/use-workspace-terminals";
-import { useNewTerminalBelowAction } from "@/screens/workspace/terminals/dock";
+import { useToggleTerminalAction } from "@/screens/workspace/terminals/dock";
 import type { TerminalProfile } from "@getpaseo/protocol/messages";
 import {
   WorkspaceHeaderMenuDesktop,
@@ -2491,7 +2491,7 @@ function WorkspaceScreenContent({
   useActionHandler("paseo/workspace.tab.reopen-closed", commands.tabs.reopenClosed, {
     enabled: () => isRouteFocused && canReopenClosedWorkspaceTabNow(workspaceKey),
   });
-  useNewTerminalBelowAction({
+  useToggleTerminalAction({
     workspaceKey,
     isRouteFocused,
     isCompact: isMobile,

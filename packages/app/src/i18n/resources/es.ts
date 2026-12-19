@@ -3423,7 +3423,7 @@ export const es: TranslationResources = {
         moveTabDown: "Mover pestaña hacia abajo",
         closePane: "Cerrar panel",
         newTerminal: "Nueva terminal",
-        newTerminalBelow: "Nueva terminal abajo",
+        toggleTerminal: "Alternar terminal",
         searchFiles: "Buscar archivos",
         toggleCommandCenter: "Alternar centro de comando",
         showArchived: "Mostrar archivados",

@@ -194,7 +194,8 @@ export function SplitContainer({
       (focusModeEnabled ||
         !workspaceHasMultiplePanes ||
         !mainRoot ||
-        !splitNodeContainsPane(mainRoot, maximizedPaneId))
+        // A hidden pane cannot stay maximized: every other pane would be hidden behind it.
+        !collectAllPanes(mainRoot).some((pane) => pane.id === maximizedPaneId))
     ) {
       setMaximizedPane(null);
     }
