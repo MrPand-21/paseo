@@ -24,6 +24,8 @@ import { parseFindQuery } from "@/pane-find/find-query";
 
 const MATCH_STATUS_LIMIT = 10_000;
 const LINE_FLASH_MS = 1200;
+/** Every `:12` is typed through a lone `:`, which is itself a search. */
+const LINE_QUERY_START = /^\s*:\s*$/;
 
 const flashLine = StateEffect.define<number | null>();
 const lineFlash = StateField.define<DecorationSet>({
@@ -60,6 +62,8 @@ export class FileFindModel {
   private widget: HTMLElement | null = null;
   private widgetResize: ResizeObserver | null = null;
   private lineTarget: LineTarget | null = null;
+  /** The search a `:line` query displaced; it comes back when Find closes on that query. */
+  private displacedSearch: string | null = null;
   private flashTimer: ReturnType<typeof setTimeout> | null = null;
   private snapshot = {
     open: false,
@@ -141,6 +145,9 @@ export class FileFindModel {
     this.setQuery(this.lineTarget ? "" : this.snapshot.query, replacement);
   readonly setSearch = (query: string) => {
     const parsed = parseFindQuery(query);
+    if (parsed.kind === "find" && !LINE_QUERY_START.test(query)) this.displacedSearch = null;
+    else if (this.displacedSearch === null && this.view)
+      this.displacedSearch = getSearchQuery(this.view.state).search;
     if (parsed.kind === "line") {
       this.lineTarget = { input: query, line: parsed.line, column: parsed.column };
       if (this.view) this.goToLine(this.view, this.lineTarget);
@@ -223,6 +230,14 @@ export class FileFindModel {
           this.update(view, update.docChanged || queryChanged);
       },
       destroy: () => {
+        const displaced = this.lineTarget ? this.displacedSearch : null;
+        this.displacedSearch = null;
+        // CodeMirror refuses a dispatch while it is still closing the panel.
+        if (displaced)
+          queueMicrotask(() => {
+            if (view.dom.isConnected && !getSearchQuery(view.state).search)
+              this.setQuery(displaced, getSearchQuery(view.state).replace);
+          });
         this.lineTarget = null;
         this.snapshot = { ...this.snapshot, open: false, placement: "top", goToLine: null };
         this.publish();
