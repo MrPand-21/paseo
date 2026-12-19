@@ -19,7 +19,10 @@ function place(rect: SelectionRect): { left: number; top: number } {
   const below = rect.bottom + GAP;
   const top =
     below + BUTTON_HEIGHT > window.innerHeight - EDGE ? rect.top - GAP - BUTTON_HEIGHT : below;
-  const left = Math.min(Math.max(rect.right - BUTTON_WIDTH / 2, EDGE), window.innerWidth - BUTTON_WIDTH - EDGE);
+  const left = Math.min(
+    Math.max(rect.right - BUTTON_WIDTH / 2, EDGE),
+    window.innerWidth - BUTTON_WIDTH - EDGE,
+  );
   return { left, top: Math.max(top, EDGE) };
 }
 

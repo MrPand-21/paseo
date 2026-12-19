@@ -917,7 +917,9 @@ export function DiffSurface(props: DiffSurfaceProps) {
     const last = selectionRectangles({ model: currentModel, selection }).at(-1);
     if (!quote || !last) return null;
     const file = currentModel.files[last.fileIndex];
-    const scrolledX = currentModel.wrapLines ? 0 : (horizontalOffsetsRef.current.get(file?.path ?? "") ?? 0);
+    const scrolledX = currentModel.wrapLines
+      ? 0
+      : (horizontalOffsetsRef.current.get(file?.path ?? "") ?? 0);
     const box = scroll.getBoundingClientRect();
     const right = box.left + Math.min(last.x + last.width - scrolledX, last.clipX + last.clipWidth);
     const top = box.top + last.y - scrollTopRef.current;

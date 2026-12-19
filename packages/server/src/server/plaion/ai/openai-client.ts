@@ -213,7 +213,8 @@ export function createOpenAiClient(options: OpenAiClientOptions): OpenAiClient {
               .join("")
               .trim()
           : "";
-        if (!text) throw new OpenAiError("bad_response", `OpenAI returned no text from "${model}".`);
+        if (!text)
+          throw new OpenAiError("bad_response", `OpenAI returned no text from "${model}".`);
         return text;
       } catch (error) {
         if (error instanceof OpenAiError) throw error;

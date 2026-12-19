@@ -1,4 +1,10 @@
-import { useCallback, useRef, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
+import {
+  useCallback,
+  useRef,
+  type ClipboardEvent,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { type StyleProp, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 import { createQuote } from "@/attachments/quote";
@@ -72,7 +78,12 @@ export function AssistantSelectionCopySurface({
   return (
     <div ref={rootRef} onCopy={handleCopy} style={DISPLAY_CONTENTS}>
       <ContextMenu>
-        <ContextMenuTrigger contextOnly enabled={offer !== null} enabledOnMobile={false} style={style}>
+        <ContextMenuTrigger
+          contextOnly
+          enabled={offer !== null}
+          enabledOnMobile={false}
+          style={style}
+        >
           {children}
         </ContextMenuTrigger>
         <ContextMenuContent align="start" minWidth={180} testID="assistant-selection-context-menu">

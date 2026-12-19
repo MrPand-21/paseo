@@ -716,7 +716,8 @@ export const fr: TranslationResources = {
         scopeFile: "Fichier actuel",
         scopeRepository: "Dépôt",
         summary: "{{matches}} correspondances dans {{files}} fichiers",
-        truncated: "Affichage des {{limit}} premières correspondances. Affinez la recherche pour voir la suite.",
+        truncated:
+          "Affichage des {{limit}} premières correspondances. Affinez la recherche pour voir la suite.",
         noMatches: "Aucun résultat",
         noMatchesInFile: "Aucun résultat dans ce fichier",
         noFile: "Ouvrez un fichier pour le rechercher",

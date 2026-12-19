@@ -871,7 +871,6 @@ export function Composer({ isPaneFocused, ...props }: ComposerProps) {
   // user's own pane: closing the panel does not bring focus back.
   const isCompact = useIsCompactFormFactor();
   const paneHost = usePaneHost();
-  const openFileInWorkspace = useOpenFileInWorkspace();
   const mobilePanelTarget = usePanelStore(selectPresentedMobilePanel);
   const coveredByOverlayPanel = isCompact && isMobilePanelCoveringHost(mobilePanelTarget, paneHost);
   // Search from the sidebar uses the center pane as its context.
@@ -1311,6 +1310,7 @@ function ComposerContentImpl({
 
   const { pickImages } = useImageAttachmentPicker();
   const { pickFiles } = useFilePicker();
+  const openFileInWorkspace = useOpenFileInWorkspace();
   const agentIdRef = useRef(agentId);
   const sendAgentMessageRef = useRef<
     | ((

@@ -65,7 +65,12 @@ describe("readSmartCommitInput", () => {
   });
 
   it("counts nothing for a deleted upstream, except in a Paseo worktree", () => {
-    const gone = { ...status, upstreamState: "gone", aheadOfOrigin: null, behindOfOrigin: null };
+    const gone = {
+      ...status,
+      upstreamState: "gone" as const,
+      aheadOfOrigin: null,
+      behindOfOrigin: null,
+    };
     expect(readSmartCommitInput(gone).ahead).toBe(0);
     expect(readSmartCommitInput({ ...gone, isPaseoOwnedWorktree: true }).ahead).toBe(5);
   });

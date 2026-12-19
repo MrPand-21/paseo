@@ -42,7 +42,9 @@ describe("createQuote", () => {
       path: "src/app.ts",
       language: "ts",
     });
-    expect(createQuote({ source: "code", path: "Dockerfile", text: "x" })?.language).toBeUndefined();
+    expect(
+      createQuote({ source: "code", path: "Dockerfile", text: "x" })?.language,
+    ).toBeUndefined();
   });
 });
 
@@ -116,9 +118,9 @@ describe("submitting quotes", () => {
     ]);
     expect(images).toEqual([]);
     expect(attachments).toEqual([quoteToAgentAttachment(code), quoteToAgentAttachment(reply)]);
-    expect(attachments.map((attachment) => attachment.type === "text" && attachment.contextKind)).toEqual(
-      ["quote", "quote"],
-    );
+    expect(
+      attachments.map((attachment) => attachment.type === "text" && attachment.contextKind),
+    ).toEqual(["quote", "quote"]);
     expect(attachments[0]).toMatchObject({ title: "src/app.ts:12-18" });
     expect(attachments[1]).toMatchObject({ title: null });
   });

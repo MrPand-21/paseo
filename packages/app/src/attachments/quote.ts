@@ -31,8 +31,13 @@ function languageFromPath(path: string): string | undefined {
 }
 
 export function getQuoteKey(quote: Quote): string {
-  return [quote.source, quote.path ?? "", quote.startLine ?? "", quote.endLine ?? "", quote.text]
-    .join("\u0000");
+  return [
+    quote.source,
+    quote.path ?? "",
+    quote.startLine ?? "",
+    quote.endLine ?? "",
+    quote.text,
+  ].join("\u0000");
 }
 
 export function appendQuote(
@@ -89,7 +94,10 @@ function fenceFor(text: string): string {
 export function formatQuoteForAgent(quote: Quote): string {
   const lines: string[] = [];
   if (quote.source === "reply") {
-    lines.push("The user quoted this passage from your earlier reply. Their message refers to it.", "");
+    lines.push(
+      "The user quoted this passage from your earlier reply. Their message refers to it.",
+      "",
+    );
     lines.push(...quote.text.split("\n").map((line) => (line ? `> ${line}` : ">")));
   } else {
     const location = quote.path ? `${quote.path}${formatLines(quote)}` : "";
@@ -98,7 +106,11 @@ export function formatQuoteForAgent(quote: Quote): string {
       "",
     );
     const fence = fenceFor(quote.text);
-    lines.push(`${fence}${[quote.language, location].filter(Boolean).join(" ")}`, quote.text, fence);
+    lines.push(
+      `${fence}${[quote.language, location].filter(Boolean).join(" ")}`,
+      quote.text,
+      fence,
+    );
   }
   if (quote.omittedChars) {
     lines.push("", `[Quote cut: ${quote.omittedChars} more characters were selected.]`);

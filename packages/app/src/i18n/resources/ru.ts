@@ -718,7 +718,8 @@ export const ru: TranslationResources = {
         scopeFile: "Текущий файл",
         scopeRepository: "Репозиторий",
         summary: "Совпадений: {{matches}}, файлов: {{files}}",
-        truncated: "Показаны первые {{limit}} совпадений. Уточните запрос, чтобы увидеть остальные.",
+        truncated:
+          "Показаны первые {{limit}} совпадений. Уточните запрос, чтобы увидеть остальные.",
         noMatches: "Нет результатов",
         noMatchesInFile: "Нет результатов в этом файле",
         noFile: "Откройте файл, чтобы искать в нём",

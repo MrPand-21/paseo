@@ -58,7 +58,10 @@ describe("createOpenAiClient", () => {
 
   it("fails with a clear message and no request when there is no key", async () => {
     const fetchMock = vi.fn();
-    const client = createOpenAiClient({ apiKey: "  ", fetch: fetchMock as unknown as typeof fetch });
+    const client = createOpenAiClient({
+      apiKey: "  ",
+      fetch: fetchMock as unknown as typeof fetch,
+    });
 
     const error = await failureOf(client.complete({ input: "x" }));
 
@@ -86,7 +89,8 @@ describe("createOpenAiClient", () => {
     const client = createOpenAiClient({
       apiKey: KEY,
       model: "gpt-5.6-luna",
-      fetch: (async () => jsonResponse(404, { error: { message: "no such model" } })) as typeof fetch,
+      fetch: (async () =>
+        jsonResponse(404, { error: { message: "no such model" } })) as typeof fetch,
     });
 
     const error = await failureOf(client.complete({ input: "x" }));

@@ -716,7 +716,8 @@ export const es: TranslationResources = {
         scopeFile: "Archivo actual",
         scopeRepository: "Repositorio",
         summary: "{{matches}} coincidencias en {{files}} archivos",
-        truncated: "Se muestran las primeras {{limit}} coincidencias. Acota la búsqueda para ver el resto.",
+        truncated:
+          "Se muestran las primeras {{limit}} coincidencias. Acota la búsqueda para ver el resto.",
         noMatches: "Sin resultados",
         noMatchesInFile: "Sin resultados en este archivo",
         noFile: "Abre un archivo para buscar en él",

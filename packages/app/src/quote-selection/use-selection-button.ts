@@ -14,7 +14,10 @@ export interface SelectionRect {
  * own selection, or null when there is nothing to quote. The offer appears when a pointer or key
  * is released, so it never trails a drag, and goes on a new press, a scroll, or Escape.
  */
-export function useSelectionOffer<T>(read: () => T | null): { offer: T | null; dismiss: () => void } {
+export function useSelectionOffer<T>(read: () => T | null): {
+  offer: T | null;
+  dismiss: () => void;
+} {
   const readRef = useRef(read);
   readRef.current = read;
   const [offer, setOffer] = useState<T | null>(null);
@@ -31,7 +34,8 @@ export function useSelectionOffer<T>(read: () => T | null): { offer: T | null; d
       frame = requestAnimationFrame(() => setOffer(readRef.current()));
     };
     const onButton = (event: Event) =>
-      event.target instanceof Element && event.target.closest(`[${ADD_TO_CHAT_ATTRIBUTE}]`) !== null;
+      event.target instanceof Element &&
+      event.target.closest(`[${ADD_TO_CHAT_ATTRIBUTE}]`) !== null;
     const onPointerDown = (event: PointerEvent) => {
       if (event.button === 0 && !onButton(event)) hide();
     };
@@ -68,7 +72,9 @@ export function useSelectionOffer<T>(read: () => T | null): { offer: T | null; d
 
 /** The line the selection ends on, in viewport coordinates. */
 export function lastLineRect(range: Range): SelectionRect | null {
-  const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0 || rect.height > 0);
+  const rects = Array.from(range.getClientRects()).filter(
+    (rect) => rect.width > 0 || rect.height > 0,
+  );
   const last = rects.at(-1);
   return last ? { left: last.left, right: last.right, top: last.top, bottom: last.bottom } : null;
 }

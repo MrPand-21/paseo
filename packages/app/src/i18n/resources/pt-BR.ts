@@ -715,7 +715,8 @@ export const ptBR: TranslationResources = {
         scopeFile: "Arquivo atual",
         scopeRepository: "Repositório",
         summary: "{{matches}} correspondências em {{files}} arquivos",
-        truncated: "Mostrando as primeiras {{limit}} correspondências. Refine a busca para ver o resto.",
+        truncated:
+          "Mostrando as primeiras {{limit}} correspondências. Refine a busca para ver o resto.",
         noMatches: "Nenhum resultado",
         noMatchesInFile: "Nenhum resultado neste arquivo",
         noFile: "Abra um arquivo para pesquisá-lo",
