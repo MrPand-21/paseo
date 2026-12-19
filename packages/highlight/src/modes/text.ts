@@ -8,8 +8,8 @@ const LEVEL = /^(FATAL|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE)\b/;
 const LEVEL_TOKENS: Record<string, string> = {
   FATAL: "deleted",
   ERROR: "deleted",
-  WARN: "meta",
-  WARNING: "meta",
+  WARN: "className",
+  WARNING: "className",
   INFO: "comment",
   DEBUG: "comment",
   TRACE: "comment",

@@ -90,6 +90,27 @@ describe("env", () => {
     expect(lines[3][0]).toEqual(["property", "NEXT"]);
   });
 
+  it("keeps a quoted PEM block whose last line is base64 padding in one string", () => {
+    const lines = styled(
+      [
+        'TLS_CERT="-----BEGIN CERTIFICATE-----',
+        "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj",
+        "AB==",
+        "ABC=",
+        '-----END CERTIFICATE-----"',
+        "NEXT=1",
+      ].join("\n"),
+      ".env",
+    );
+    expect(lines.slice(1, 5)).toEqual([
+      [["string", "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj"]],
+      [["string", "AB=="]],
+      [["string", "ABC="]],
+      [["string", '-----END CERTIFICATE-----"']],
+    ]);
+    expect(lines[5][0]).toEqual(["property", "NEXT"]);
+  });
+
   it("recovers at the next assignment when a quote is never closed", () => {
     const lines = styled('KEY="open\nNEXT=1', ".env");
     expect(lines[1]).toEqual([
@@ -133,7 +154,7 @@ describe("prisma", () => {
     ]);
     expect(lines[5]).toEqual([
       ["property", "id"],
-      ["type", "String"],
+      ["class", "String"],
       ["attribute", "@id"],
       ["attribute", "@default"],
       ["function", "uuid"],
@@ -155,7 +176,7 @@ describe("prisma", () => {
     const [, field] = styled("model A {\n  type Int\n}", "schema.prisma");
     expect(field).toEqual([
       ["property", "type"],
-      ["type", "Int"],
+      ["class", "Int"],
     ]);
   });
 });
@@ -188,7 +209,7 @@ describe("plain text", () => {
         ["number", "2026-12-19 10:20:30"],
         ["diffDeletion", "ERROR"],
       ],
-      [["meta", "WARN"]],
+      [["class", "WARN"]],
       [["comment", "INFO"]],
     ]);
     expect(styled("ERROR failed", "notes.txt")).toEqual([[]]);
