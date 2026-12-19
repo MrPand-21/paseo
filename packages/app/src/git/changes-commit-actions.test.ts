@@ -113,6 +113,19 @@ describe("smartCommitAction", () => {
     );
     expect(smartCommitAction({ kind: "up-to-date" }, split)).toBeNull();
   });
+
+  it("keeps a running action while the state moves under it", () => {
+    const syncing = splitChangesCommitActions(
+      gitActions(
+        null,
+        SECONDARY.filter((id) => id !== "pull-and-push"),
+      ),
+    );
+    syncing.sync = action("pull-and-push", { status: "pending" });
+
+    expect(smartCommitAction({ kind: "push", ahead: 3 }, syncing)?.id).toBe("pull-and-push");
+    expect(smartCommitAction({ kind: "up-to-date" }, syncing)?.id).toBe("pull-and-push");
+  });
 });
 
 describe("isGitActionBlocked", () => {

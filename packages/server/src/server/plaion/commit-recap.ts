@@ -25,7 +25,8 @@ export interface CommitRecapDeps {
 }
 
 export const COMMIT_RECAP_MAX_PATCH_CHARS = 60_000;
-const MAX_OUTPUT_TOKENS = 1_000;
+// Reasoning tokens count against the limit, so it leaves room for them before the message.
+const MAX_OUTPUT_TOKENS = 4_000;
 const MAX_MESSAGE_CHARS = 2_000;
 
 const INSTRUCTIONS = [

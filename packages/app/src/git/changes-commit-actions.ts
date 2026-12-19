@@ -36,11 +36,19 @@ export function splitChangesCommitActions(gitActions: GitActions): ChangesCommit
   };
 }
 
-/** The policy action the smart button runs. Null when there is nothing to do. */
+/**
+ * The policy action the smart button runs. Null when there is nothing to do. A running action
+ * keeps the button until it ends, because the state moves under it: a sync is only ahead once its
+ * pull has landed.
+ */
 export function smartCommitAction(
   state: SmartCommitState,
   actions: ChangesCommitActions,
 ): GitAction | null {
+  const running = [actions.commit, actions.pull, actions.push, actions.sync].find(
+    (action) => action?.status === "pending",
+  );
+  if (running) return running;
   switch (state.kind) {
     case "commit":
       return actions.commit;

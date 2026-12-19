@@ -8,13 +8,16 @@ import { z } from "zod";
  * Authorization header and appears in no error message, log line or response to the app.
  */
 
-/** Unverified. Change it with `PLAION_OPENAI_MODEL` or `openai.model` in `plaion.json`. */
+/** Change it with `PLAION_OPENAI_MODEL` or `openai.model` in `plaion.json`. */
 export const DEFAULT_OPENAI_MODEL = "gpt-5.6-luna";
+/**
+ * Each model accepts its own subset of efforts: the default model rejects "minimal" and the first
+ * GPT-5 models reject "none". "low" is in every subset.
+ */
+export const DEFAULT_OPENAI_REASONING_EFFORT = "low";
 export const DEFAULT_OPENAI_TIMEOUT_MS = 30_000;
 const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
 const MAX_API_MESSAGE_CHARS = 200;
-
-export type OpenAiReasoningEffort = "minimal" | "low" | "medium" | "high";
 
 export type OpenAiErrorCode =
   | "no_api_key"
@@ -40,10 +43,21 @@ export class OpenAiError extends Error {
 export interface OpenAiConfig {
   apiKey?: string;
   model?: string;
+  /** Sent as is. OpenAI names the values a model accepts when it rejects one. */
+  reasoningEffort?: string;
+  /** An OpenAI-compatible endpoint, up to and including its `/v1`. */
+  baseUrl?: string;
 }
 
 const PlaionConfigFileSchema = z.object({
-  openai: z.object({ apiKey: z.string().optional(), model: z.string().optional() }).optional(),
+  openai: z
+    .object({
+      apiKey: z.string().optional(),
+      model: z.string().optional(),
+      reasoningEffort: z.string().optional(),
+      baseUrl: z.string().optional(),
+    })
+    .optional(),
 });
 
 function nonEmpty(value: string | undefined): string | undefined {
@@ -74,13 +88,14 @@ export async function readOpenAiConfig(input: {
   return {
     apiKey: nonEmpty(env.OPENAI_API_KEY) ?? nonEmpty(file.apiKey),
     model: nonEmpty(env.PLAION_OPENAI_MODEL) ?? nonEmpty(file.model),
+    reasoningEffort:
+      nonEmpty(env.PLAION_OPENAI_REASONING_EFFORT) ?? nonEmpty(file.reasoningEffort),
+    baseUrl: nonEmpty(env.PLAION_OPENAI_BASE_URL) ?? nonEmpty(file.baseUrl),
   };
 }
 
 export interface OpenAiClientOptions extends OpenAiConfig {
-  reasoningEffort?: OpenAiReasoningEffort;
   timeoutMs?: number;
-  baseUrl?: string;
   fetch?: typeof fetch;
 }
 
@@ -125,9 +140,9 @@ export function createOpenAiClient(options: OpenAiClientOptions): OpenAiClient {
   const apiKey = nonEmpty(options.apiKey);
   const model = nonEmpty(options.model) ?? DEFAULT_OPENAI_MODEL;
   const timeoutMs = options.timeoutMs ?? DEFAULT_OPENAI_TIMEOUT_MS;
-  const baseUrl = options.baseUrl ?? DEFAULT_OPENAI_BASE_URL;
+  const baseUrl = (nonEmpty(options.baseUrl) ?? DEFAULT_OPENAI_BASE_URL).replace(/\/+$/, "");
   const fetchImpl = options.fetch ?? fetch;
-  const reasoningEffort = options.reasoningEffort ?? "minimal";
+  const reasoningEffort = nonEmpty(options.reasoningEffort) ?? DEFAULT_OPENAI_REASONING_EFFORT;
 
   function safeMessage(message: string | undefined): string {
     let line = (message ?? "").replace(/\s+/g, " ").trim();

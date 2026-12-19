@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
+import { createServer, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
@@ -147,4 +149,105 @@ test("Cmd+Enter in the message field commits", async ({ page }) => {
   await expect(message).toHaveValue("", { timeout: 30_000 });
   await expect(files).toHaveCount(0, { timeout: 30_000 });
   expect(lastCommitSubject()).toBe("Count three");
+});
+
+interface FakeOpenAi {
+  baseUrl: string;
+  requests: { authorization: string | undefined; body: { input?: string } }[];
+  answerWith(status: number, body: unknown): void;
+  close(): Promise<void>;
+}
+
+async function startFakeOpenAi(): Promise<FakeOpenAi> {
+  let answer: (response: ServerResponse) => void = (response) => response.end();
+  const requests: FakeOpenAi["requests"] = [];
+  const server = createServer((request, response) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.on("end", () => {
+      requests.push({
+        authorization: request.headers.authorization,
+        body: JSON.parse(Buffer.concat(chunks).toString("utf8")),
+      });
+      answer(response);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    baseUrl: `http://127.0.0.1:${port}/v1`,
+    requests,
+    answerWith(status, body) {
+      answer = (response) => {
+        response.writeHead(status, { "content-type": "application/json" });
+        response.end(JSON.stringify(body));
+      };
+    },
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+test("Generate recap writes the commit message and reports a rejected key", async ({ page }) => {
+  const paseoHome = process.env.E2E_PASEO_HOME;
+  if (!paseoHome) throw new Error("The e2e daemon has no home to configure.");
+  const configPath = path.join(paseoHome, "plaion.json");
+  const openAi = await startFakeOpenAi();
+  await writeFile(
+    configPath,
+    JSON.stringify({ openai: { apiKey: "sk-e2e-recap", baseUrl: openAi.baseUrl } }),
+  );
+
+  try {
+    const { section, message, commit } = await openCommitSection(page);
+    const recap = section.getByTestId("changes-commit-recap");
+
+    await test.step("Recap is unavailable with nothing to commit", async () => {
+      await expect(recap).toBeDisabled();
+    });
+
+    await test.step("Recap replaces the message with the model's answer", async () => {
+      await edit("export const total = 4;\n");
+      await expect(commit).toContainText("Commit", { timeout: 30_000 });
+      await expect(recap).toBeEnabled();
+      await message.fill("wip");
+      openAi.answerWith(200, {
+        output: [
+          { type: "reasoning" },
+          {
+            type: "message",
+            content: [{ type: "output_text", text: "Count four\n\nThe total grew again." }],
+          },
+        ],
+      });
+
+      await recap.click();
+
+      await expect(message).toHaveValue("Count four\n\nThe total grew again.", {
+        timeout: 30_000,
+      });
+      expect(openAi.requests).toHaveLength(1);
+      expect(openAi.requests[0].authorization).toBe("Bearer sk-e2e-recap");
+      expect(openAi.requests[0].body.input).toContain("+export const total = 4;");
+    });
+
+    await test.step("A rejected key shows one line and keeps the message", async () => {
+      openAi.answerWith(401, { error: { message: "Incorrect API key provided" } });
+
+      await recap.click();
+
+      await expect(page.getByTestId("app-toast-message")).toHaveText(
+        "OpenAI rejected the API key.",
+        { timeout: 30_000 },
+      );
+      await expect(message).toHaveValue("Count four\n\nThe total grew again.");
+      await expect(recap).toBeEnabled();
+    });
+  } finally {
+    await rm(configPath, { force: true });
+    await openAi.close();
+  }
 });
