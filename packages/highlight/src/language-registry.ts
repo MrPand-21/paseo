@@ -18,6 +18,10 @@ export interface LanguageTable<T> {
   byFilename: Record<string, () => T>;
   /** Basenames matched in full, ignoring case. Keys are lowercase. */
   byFilenameIgnoringCase: Record<string, () => T>;
+  /** Basename prefixes tried after extensions, so `.env.` matches `.env.local`. */
+  byFilenamePrefix?: Record<string, () => T>;
+  /** The language of a file with no extension that nothing else matched. */
+  fallback?: () => T;
 }
 
 export interface LanguageRegistry<T> {
@@ -37,6 +41,7 @@ export function createLanguageRegistry<T>(table: LanguageTable<T>): LanguageRegi
   const byExtension = new Map(Object.entries(table.byExtension));
   const byFilename = new Map(Object.entries(table.byFilename));
   const byFilenameIgnoringCase = new Map(Object.entries(table.byFilenameIgnoringCase));
+  const byFilenamePrefix = Object.entries(table.byFilenamePrefix ?? {});
 
   function lookup(filename: string): (() => T) | null {
     const basename = filename.slice(
@@ -47,11 +52,13 @@ export function createLanguageRegistry<T>(table: LanguageTable<T>): LanguageRegi
 
     const dot = basename.lastIndexOf(".");
     // Callers also pass bare language keys for code fences.
-    if (dot === -1 && basename !== filename) return null;
-
-    const extension = basename.slice(dot + 1).toLowerCase();
-    if (!extension) return null;
-    return byExtension.get(extension) ?? null;
+    const extension =
+      dot === -1 && basename !== filename ? "" : basename.slice(dot + 1).toLowerCase();
+    const byExt = extension ? byExtension.get(extension) : undefined;
+    if (byExt) return byExt;
+    const prefixed = byFilenamePrefix.find(([prefix]) => basename.startsWith(prefix));
+    if (prefixed) return prefixed[1];
+    return dot <= 0 ? (table.fallback ?? null) : null;
   }
 
   return {

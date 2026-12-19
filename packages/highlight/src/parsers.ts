@@ -49,6 +49,9 @@ import { hclLanguage } from "./hcl/language.js";
 import { parser as svelteBaseParser } from "./svelte/parser.js";
 import { configureNesting, defaultNesting } from "./svelte/nesting.js";
 import { createLanguageRegistry, once } from "./language-registry.js";
+import { envMode } from "./modes/env.js";
+import { logMode, plainTextMode } from "./modes/text.js";
+import { prismaMode } from "./modes/prisma.js";
 
 /**
  * Every grammar is built on first use. The imports above stay static, but nothing at module scope
@@ -223,6 +226,10 @@ const sqlLanguage = legacy(() => standardSQL);
 const luaLanguage = legacy(() => lua);
 const protobufLanguage = legacy(() => protobuf);
 const rLanguage = legacy(() => r);
+const envLanguage = legacy(() => envMode);
+const prismaLanguage = legacy(() => prismaMode);
+const textLanguage = legacy(() => plainTextMode);
+const logLanguage = legacy(() => logMode);
 
 const byExtension: Record<string, LazyLanguage> = {
   // JavaScript/TypeScript
@@ -343,6 +350,14 @@ const byExtension: Record<string, LazyLanguage> = {
   // Markdown
   md: markdown,
   mdx: mdx,
+  // Dotenv
+  env: envLanguage,
+  // Prisma
+  prisma: prismaLanguage,
+  // Plain text
+  txt: textLanguage,
+  text: textLanguage,
+  log: logLanguage,
 };
 
 const registry = createLanguageRegistry({
@@ -363,8 +378,12 @@ const registry = createLanguageRegistry({
     Dangerfile: rubyLanguage,
     // CMake
     "CMakeLists.txt": cmakeLanguage,
+    // Dotenv
+    ".envrc": envLanguage,
   },
   byFilenameIgnoringCase: { dockerfile: dockerfileLanguage },
+  byFilenamePrefix: { ".env.": envLanguage },
+  fallback: textLanguage,
 });
 
 export function getLanguageForFile(filename: string): Language | null {

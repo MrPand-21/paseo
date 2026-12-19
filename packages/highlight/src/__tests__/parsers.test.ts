@@ -65,14 +65,14 @@ describe("isLanguageSupported", () => {
 
   it("returns false for unsupported file extensions", () => {
     expect(isLanguageSupported("test.xyz")).toBe(false);
-    expect(isLanguageSupported("test.txt")).toBe(false);
     expect(isLanguageSupported("test.csv")).toBe(false);
   });
 
-  it("returns false for files without extensions", () => {
-    expect(isLanguageSupported("Makefile")).toBe(false);
-    expect(isLanguageSupported("src/ts")).toBe(false);
-    expect(isLanguageSupported("bin/bash")).toBe(false);
+  it("reads files without extensions as plain text", () => {
+    const text = getLanguageForFile("test.txt");
+    for (const name of ["Makefile", "src/ts", "bin/bash", "noext"]) {
+      expect(getLanguageForFile(name)).toBe(text);
+    }
   });
 
   it("recognizes Ruby files identified by their whole name", () => {
@@ -83,7 +83,7 @@ describe("isLanguageSupported", () => {
     }
     expect(getLanguageForFile("Gemfile")).toBe(getLanguageForFile("app.rb"));
     // Names are case-sensitive, and a lockfile is not Ruby.
-    expect(isLanguageSupported("gemfile")).toBe(false);
+    expect(getLanguageForFile("gemfile")).not.toBe(getLanguageForFile("app.rb"));
     expect(isLanguageSupported("Gemfile.lock")).toBe(false);
   });
 
@@ -92,7 +92,7 @@ describe("isLanguageSupported", () => {
     expect(isLanguageSupported("app/CMakeLists.txt")).toBe(true);
     expect(isLanguageSupported("dir.with.dots/CMakeLists.txt")).toBe(true);
     expect(getLanguageForFile("CMakeLists.txt")).toBe(getLanguageForFile("toolchain.cmake"));
-    expect(isLanguageSupported("cmakelists.txt")).toBe(false);
+    expect(getLanguageForFile("cmakelists.txt")).not.toBe(getLanguageForFile("toolchain.cmake"));
   });
 
   it("handles nested paths", () => {
@@ -176,10 +176,6 @@ describe("getParserForFile", () => {
 
   it("returns null for unsupported files", () => {
     expect(getParserForFile("test.xyz")).toBeNull();
-  });
-
-  it("returns null for files without extension", () => {
-    expect(getParserForFile("noext")).toBeNull();
   });
 
   it("is case-insensitive for extensions", () => {

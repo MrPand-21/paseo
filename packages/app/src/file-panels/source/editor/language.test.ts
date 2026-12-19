@@ -13,6 +13,8 @@ test.each([
   ["source.ex", "value = 1", "# value = 1"],
   ["source.cs", "var value = 1;", "// var value = 1;"],
   ["source.nix", "1", "# 1"],
+  ["app.env", "A=1", "# A=1"],
+  ["schema.prisma", "id Int", "// id Int"],
 ])("toggles the comment and restores the source in %s", (filename, doc, commented) => {
   const language = getLanguageForFile(filename);
   if (!language) throw new Error(`Missing language for ${filename}`);
