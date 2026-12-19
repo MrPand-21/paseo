@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { isGitActionBlocked, splitChangesCommitActions } from "./changes-commit-actions";
+import {
+  isGitActionBlocked,
+  smartCommitAction,
+  splitChangesCommitActions,
+} from "./changes-commit-actions";
 import type { GitAction, GitActionId, GitActions } from "./policy";
 
 function action(id: GitActionId, overrides: Partial<GitAction> = {}): GitAction {
@@ -37,13 +41,16 @@ function gitActions(primary: GitAction | null, secondary = SECONDARY): GitAction
 }
 
 describe("splitChangesCommitActions", () => {
-  it("gives Commit, Pull and Push their own slots and keeps every other action in the menu", () => {
+  it("keeps every action but Commit in the menu, with Pull, Push and Sync first", () => {
     const split = splitChangesCommitActions(gitActions(action("commit")));
 
     expect(split.commit?.id).toBe("commit");
     expect(split.pull?.id).toBe("pull");
     expect(split.push?.id).toBe("push");
+    expect(split.sync?.id).toBe("pull-and-push");
     expect(ids(split.more)).toEqual([
+      "pull",
+      "push",
       "pull-and-push",
       "pr",
       "merge-branch",
@@ -57,7 +64,8 @@ describe("splitChangesCommitActions", () => {
 
     expect(split.commit).toBeNull();
     expect(split.push?.id).toBe("push");
-    expect(ids(split.more)).not.toContain("push");
+    expect(ids(split.more).filter((id) => id === "push")).toHaveLength(1);
+    expect(ids(split.more)[0]).toBe("push");
   });
 
   it("puts a promoted action that has no button first in the menu, once", () => {
@@ -65,6 +73,8 @@ describe("splitChangesCommitActions", () => {
 
     expect(ids(split.more)).toEqual([
       "pr",
+      "pull",
+      "push",
       "pull-and-push",
       "merge-branch",
       "merge-from-base",
@@ -77,7 +87,7 @@ describe("splitChangesCommitActions", () => {
       gitActions(action("archive-workspace"), ["pull", "push", "pull-and-push"]),
     );
 
-    expect(ids(split.more)).toEqual(["archive-workspace", "pull-and-push"]);
+    expect(ids(split.more)).toEqual(["archive-workspace", "pull", "push", "pull-and-push"]);
   });
 
   it("offers nothing outside a git workspace", () => {
@@ -85,8 +95,23 @@ describe("splitChangesCommitActions", () => {
       commit: null,
       pull: null,
       push: null,
+      sync: null,
       more: [],
     });
+  });
+});
+
+describe("smartCommitAction", () => {
+  const split = splitChangesCommitActions(gitActions(action("commit")));
+
+  it("runs the policy action for each state and nothing when up to date", () => {
+    expect(smartCommitAction({ kind: "commit" }, split)?.id).toBe("commit");
+    expect(smartCommitAction({ kind: "push", ahead: 1 }, split)?.id).toBe("push");
+    expect(smartCommitAction({ kind: "pull", behind: 1 }, split)?.id).toBe("pull");
+    expect(smartCommitAction({ kind: "sync", ahead: 1, behind: 1 }, split)?.id).toBe(
+      "pull-and-push",
+    );
+    expect(smartCommitAction({ kind: "up-to-date" }, split)).toBeNull();
   });
 });
 

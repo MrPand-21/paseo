@@ -1037,6 +1037,12 @@ export const ru: TranslationResources = {
       commitBox: {
         label: "Сообщение коммита",
         placeholder: "Сообщение, или оставьте пустым для автогенерации",
+        recap: "Создать описание",
+        recapFailed: "Не удалось создать описание.",
+      },
+      smartButton: {
+        sync: "Синхронизировать",
+        upToDate: "Всё актуально",
       },
       actions: {
         moreOptions: "Дополнительные параметры",

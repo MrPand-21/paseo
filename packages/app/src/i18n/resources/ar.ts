@@ -1034,6 +1034,12 @@ export const ar: TranslationResources = {
       commitBox: {
         label: "رسالة الإيداع",
         placeholder: "الرسالة، أو اتركها فارغة لإنشائها تلقائيًا",
+        recap: "إنشاء ملخص",
+        recapFailed: "تعذر إنشاء الملخص.",
+      },
+      smartButton: {
+        sync: "مزامنة",
+        upToDate: "محدّث",
       },
       actions: {
         moreOptions: "المزيد من الخيارات",

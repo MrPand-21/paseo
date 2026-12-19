@@ -1022,6 +1022,12 @@ export const zhCN: TranslationResources = {
       commitBox: {
         label: "Commit 消息",
         placeholder: "消息，留空则自动生成",
+        recap: "生成摘要",
+        recapFailed: "无法生成摘要。",
+      },
+      smartButton: {
+        sync: "同步",
+        upToDate: "已是最新",
       },
       actions: {
         moreOptions: "更多选项",

@@ -2902,6 +2902,7 @@ export class VoiceAssistantWebSocketServer {
         providerSubagentArchive: true,
         // Plaion fork: composer next-message suggestions.
         plaionComposerSuggestion: true,
+        plaionCommitRecap: true,
       },
     };
   }

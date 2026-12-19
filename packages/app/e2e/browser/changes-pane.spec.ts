@@ -491,16 +491,17 @@ test("Changes offers Push for a branch that was never pushed and the push sets i
     execFileSync("git", ["checkout", "-b", "feature"], { cwd: repoPath });
   });
   await openWorkspaceChangesSurface(page, workspace);
-  const { commit, push } = commitSection(page);
+  const { commit } = commitSection(page);
 
-  await test.step("committing the edit leaves Push as the action to take", async () => {
+  await test.step("committing the edit turns the button into Push", async () => {
     await expect(commit).toBeEnabled({ timeout: 30_000 });
+    await expect(commit).toContainText("Commit");
     commitAllWithGit(workspace.repoPath, "Feature work");
-    await expect(commit).toBeDisabled({ timeout: 30_000 });
-    await expect(push).toBeEnabled({ timeout: 30_000 });
+    await expect(commit).toContainText("Push", { timeout: 30_000 });
+    await expect(commit).toBeEnabled({ timeout: 30_000 });
   });
   await test.step("Push sends the branch and sets its upstream", async () => {
-    await push.click();
+    await commit.click();
     await expect
       .poll(() => remoteBranchHead(workspace, "feature"), { timeout: 30_000 })
       .toBe(localHead(workspace));
@@ -508,7 +509,8 @@ test("Changes offers Push for a branch that was never pushed and the push sets i
     await expect
       .poll(() => branchUpstream(workspace, "feature"), { timeout: 30_000 })
       .toBe("origin/feature");
-    await expect(push).toBeDisabled({ timeout: 30_000 });
+    await expect(commit).toBeDisabled({ timeout: 30_000 });
+    await expect(commit).toContainText("Up to date");
   });
 });
 
@@ -521,15 +523,15 @@ test("Changes pushes and pulls a branch whose only remote is not named origin", 
     execFileSync("git", ["config", "pull.rebase", "false"], { cwd: repoPath });
   });
   await openWorkspaceChangesSurface(page, workspace);
-  const { commit, pull, push } = commitSection(page);
+  const { commit } = commitSection(page);
 
   await test.step("a branch that is ahead offers Push and the push updates the remote", async () => {
     await expect(commit).toBeEnabled({ timeout: 30_000 });
     commitAllWithGit(workspace.repoPath, "Local work");
     expect(trackingStatus(workspace)).toBe("## main...doras-mono/main [ahead 1]");
-    await expect(push).toBeEnabled({ timeout: 30_000 });
-    await expect(pull).toBeDisabled();
-    await push.click();
+    await expect(commit).toContainText("Push ↑1", { timeout: 30_000 });
+    await expect(commit).toBeEnabled();
+    await commit.click();
     await expectInSyncWithRemote(workspace);
     expect(remoteBranchSubjects(workspace, "main")).toContain("Local work");
     await expectNoGitActionLeft(page);
@@ -538,9 +540,9 @@ test("Changes pushes and pulls a branch whose only remote is not named origin", 
     pushTeammateCommits(workspace, ["Teammate one", "Teammate two"]);
     fetchRemote(workspace, "doras-mono");
     expect(trackingStatus(workspace)).toBe("## main...doras-mono/main [behind 2]");
-    await expect(pull).toBeEnabled({ timeout: 30_000 });
-    await expect(push).toBeDisabled();
-    await pull.click();
+    await expect(commit).toContainText("Pull ↓2", { timeout: 30_000 });
+    await expect(commit).toBeEnabled();
+    await commit.click();
     await expectInSyncWithRemote(workspace);
     expect(localBranchSubjects(workspace)).toEqual(
       expect.arrayContaining(["Local work", "Teammate one", "Teammate two"]),
@@ -553,7 +555,7 @@ test("Changes pushes and pulls a branch whose only remote is not named origin", 
     pushTeammateCommits(workspace, ["Teammate three", "Teammate four"]);
     fetchRemote(workspace, "doras-mono");
     expect(trackingStatus(workspace)).toBe("## main...doras-mono/main [ahead 1, behind 2]");
-    await expect(pull).toBeEnabled({ timeout: 30_000 });
+    await expect(commit).toContainText("Sync ↑1 ↓2", { timeout: 30_000 });
     await (await openMoreGitActions(page)).getByTestId("changes-menu-pull-and-push").click();
     await expectInSyncWithRemote(workspace);
     expect(remoteBranchSubjects(workspace, "main")).toEqual(
@@ -2649,10 +2651,9 @@ async function expectNoFeatureActions(page: Page): Promise<void> {
 }
 
 async function expectNoGitActionLeft(page: Page): Promise<void> {
-  const { commit, pull, push } = commitSection(page);
+  const { commit } = commitSection(page);
   await expect(commit).toBeDisabled({ timeout: 30_000 });
-  await expect(pull).toBeDisabled({ timeout: 30_000 });
-  await expect(push).toBeDisabled({ timeout: 30_000 });
+  await expect(commit).toContainText("Up to date");
 }
 
 // A wide layout runs git actions from the Changes pane, not from the workspace header.
@@ -2660,8 +2661,6 @@ function commitSection(page: Page) {
   const section = page.getByTestId("changes-commit-section").filter({ visible: true });
   return {
     commit: section.getByTestId("changes-commit-button"),
-    pull: section.getByTestId("changes-pull-button"),
-    push: section.getByTestId("changes-push-button"),
     more: section.getByTestId("changes-commit-more"),
   };
 }

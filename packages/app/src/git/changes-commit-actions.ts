@@ -1,3 +1,4 @@
+import type { SmartCommitState } from "@/git/smart-commit-state";
 import {
   actionsWithoutPrimary,
   type GitAction,
@@ -5,20 +6,20 @@ import {
   type GitActions,
 } from "@/git/policy";
 
-const BUTTON_ACTION_IDS = new Set<GitActionId>(["commit", "pull", "push"]);
-
 export interface ChangesCommitActions {
   /** Present only while the workspace has something to commit. */
   commit: GitAction | null;
   pull: GitAction | null;
   push: GitAction | null;
-  /** Every other action the policy offers, the promoted one first. */
+  /** Pull, then push. */
+  sync: GitAction | null;
+  /** Every action but Commit, the promoted one first. Pull, Push and Sync sit in the menu. */
   more: GitAction[];
 }
 
 /**
- * Lays the policy's actions out for the Changes pane: Commit, Pull and Push get their own
- * buttons and the rest go in one menu. Nothing the policy offers is dropped.
+ * Lays the policy's actions out for the Changes pane: one smart button runs one of them and the
+ * menu holds every action but Commit. Nothing the policy offers is dropped.
  */
 export function splitChangesCommitActions(gitActions: GitActions): ChangesCommitActions {
   const all = [
@@ -30,8 +31,28 @@ export function splitChangesCommitActions(gitActions: GitActions): ChangesCommit
     commit: find("commit"),
     pull: find("pull"),
     push: find("push"),
-    more: all.filter((action) => !BUTTON_ACTION_IDS.has(action.id)),
+    sync: find("pull-and-push"),
+    more: all.filter((action) => action.id !== "commit"),
   };
+}
+
+/** The policy action the smart button runs. Null when there is nothing to do. */
+export function smartCommitAction(
+  state: SmartCommitState,
+  actions: ChangesCommitActions,
+): GitAction | null {
+  switch (state.kind) {
+    case "commit":
+      return actions.commit;
+    case "push":
+      return actions.push;
+    case "pull":
+      return actions.pull;
+    case "sync":
+      return actions.sync;
+    case "up-to-date":
+      return null;
+  }
 }
 
 /** The action cannot run now: it is missing, busy, or the policy says why it is unavailable. */

@@ -1031,6 +1031,12 @@ export const ptBR: TranslationResources = {
       commitBox: {
         label: "Mensagem do commit",
         placeholder: "Mensagem, ou deixe vazio para gerar uma",
+        recap: "Gerar resumo",
+        recapFailed: "Não foi possível gerar o resumo.",
+      },
+      smartButton: {
+        sync: "Sincronizar",
+        upToDate: "Atualizado",
       },
       actions: {
         moreOptions: "Mais opções",

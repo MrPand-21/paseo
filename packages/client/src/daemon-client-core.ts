@@ -6768,6 +6768,18 @@ export class DaemonClientCore {
     });
   }
 
+  /** Send only to a host that advertises `server_info.features.plaionCommitRecap`. */
+  async requestPlaionCommitRecap(input: {
+    cwd: string;
+    signal?: AbortSignal;
+  }): Promise<CorrelatedResponsePayload<"plaion.ai.commit_recap.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"plaion.ai.commit_recap.response">({
+      message: { type: "plaion.ai.commit_recap.request", cwd: input.cwd },
+      signal: input.signal,
+      timeout: 60_000,
+    });
+  }
+
   /** Send only to a host that advertises `server_info.features.plaionFileMove`. */
   async movePlaionFileEntry(input: {
     cwd: string;
