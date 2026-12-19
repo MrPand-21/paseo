@@ -6,6 +6,8 @@ interface EnvState {
 }
 
 const ASSIGNMENT = /^\s*(?:export\s+)?[A-Za-z_][\w.-]*=/;
+// The padded last line of a base64 block, such as a PEM key, reads like `NAME=`.
+const BASE64_TAIL = /^\s*[A-Za-z0-9+/]+={1,2}\s*$/;
 const INTERPOLATION = /^\$(?:\{[^}\s]*\}|\w+)/;
 
 export const envMode: StreamParser<EnvState> = {
@@ -14,7 +16,7 @@ export const envMode: StreamParser<EnvState> = {
   languageData: { commentTokens: { line: "#" } },
   token(stream, state) {
     // A quote left open would swallow the file, so an assignment line ends it.
-    if (stream.sol() && state.quote && stream.match(ASSIGNMENT, false)) state.quote = null;
+    if (stream.sol() && state.quote && startsAssignment(stream.string)) state.quote = null;
     if (stream.sol() && !state.quote) state.value = false;
     if (state.quote) return quoted(stream, state, state.quote);
     if (stream.eatSpace()) return null;
@@ -25,6 +27,11 @@ export const envMode: StreamParser<EnvState> = {
     return state.value ? value(stream, state) : key(stream, state);
   },
 };
+
+function startsAssignment(line: string): boolean {
+  if (!ASSIGNMENT.test(line)) return false;
+  return !(BASE64_TAIL.test(line) && line.trim().length % 4 === 0);
+}
 
 function key(stream: StringStream, state: EnvState): string | null {
   if (stream.match(/^export(?=\s)/)) return "keyword";

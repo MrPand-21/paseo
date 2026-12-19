@@ -9,18 +9,6 @@ interface PrismaState {
 }
 
 const BLOCKS = new Set(["generator", "datasource", "model", "enum", "type", "view"]);
-const SCALARS = new Set([
-  "String",
-  "Int",
-  "BigInt",
-  "Float",
-  "Decimal",
-  "Boolean",
-  "DateTime",
-  "Json",
-  "Bytes",
-  "Unsupported",
-]);
 
 export const prismaMode: StreamParser<PrismaState> = {
   name: "prisma",
@@ -77,6 +65,6 @@ function word(stream: StringStream, state: PrismaState, text: string): string | 
   }
   const position = state.words++;
   if (position === 0) return "propertyName";
-  if (position === 1 && state.block !== "enum") return SCALARS.has(text) ? "typeName" : "className";
+  if (position === 1 && state.block !== "enum") return "className";
   return null;
 }
