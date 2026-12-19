@@ -138,6 +138,8 @@ export function quoteToAgentAttachment(quote: Quote): Extract<AgentAttachment, {
 const SENT_CODE_QUOTE = /^The user quoted this code from (.+?)\. Their message refers to it\.\n/;
 
 /** Where a sent quote of code came from, as "src/app.ts:12-18". Null for a quote of a reply. */
-export function getSentQuoteSource(attachment: Extract<AgentAttachment, { type: "text" }>): string | null {
+export function getSentQuoteSource(
+  attachment: Extract<AgentAttachment, { type: "text" }>,
+): string | null {
   return SENT_CODE_QUOTE.exec(attachment.text)?.[1] ?? null;
 }

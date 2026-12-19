@@ -147,7 +147,11 @@ export function selectedSourceText(model: DiffDocumentModel, selection: DiffSele
     .join("\n");
 }
 
-const DIFF_MARKS: Partial<Record<DiffCell["type"], string>> = { add: "+", remove: "-", context: " " };
+const DIFF_MARKS: Partial<Record<DiffCell["type"], string>> = {
+  add: "+",
+  remove: "-",
+  context: " ",
+};
 
 /**
  * The selection as a quote of one file: the file the selection starts in, its text, and the lines

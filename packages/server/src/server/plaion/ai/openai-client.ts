@@ -88,8 +88,7 @@ export async function readOpenAiConfig(input: {
   return {
     apiKey: nonEmpty(env.OPENAI_API_KEY) ?? nonEmpty(file.apiKey),
     model: nonEmpty(env.PLAION_OPENAI_MODEL) ?? nonEmpty(file.model),
-    reasoningEffort:
-      nonEmpty(env.PLAION_OPENAI_REASONING_EFFORT) ?? nonEmpty(file.reasoningEffort),
+    reasoningEffort: nonEmpty(env.PLAION_OPENAI_REASONING_EFFORT) ?? nonEmpty(file.reasoningEffort),
     baseUrl: nonEmpty(env.PLAION_OPENAI_BASE_URL) ?? nonEmpty(file.baseUrl),
   };
 }
