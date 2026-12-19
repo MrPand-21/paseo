@@ -420,6 +420,13 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     combo: "Ctrl+Shift+`",
     when: { mac: false, commandCenter: false },
   },
+  // --- New terminal below (mac only, like pane management) ---
+  {
+    id: "workspace-terminal-new-below-cmd-j-mac",
+    actionId: "paseo/workspace.terminal.new.below",
+    combo: "Cmd+J",
+    when: { mac: true, commandCenter: false },
+  },
   // --- Command center ---
   {
     id: "command-center-toggle-cmd-k-mac",

@@ -581,6 +581,18 @@ function buildCreationContributions(
       actionId: "paseo/workspace.terminal.new",
     }),
   );
+  if (source.capabilities.canSplitPanes) {
+    contributions.push(
+      buildQueryAction(source, {
+        id: "tab:new-terminal-below",
+        rank: 2.5,
+        title: "New terminal below",
+        keywords: ["terminal", "shell", "console", "panel", "bottom"],
+        icon: source.icons.newTerminal,
+        actionId: "paseo/workspace.terminal.new.below",
+      }),
+    );
+  }
   if (source.capabilities.canOpenBrowserTabs) {
     contributions.push(
       buildQueryAction(source, {

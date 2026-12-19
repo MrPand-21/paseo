@@ -3432,6 +3432,7 @@ export const ko: TranslationResources = {
         moveTabDown: "탭을 아래로 이동",
         closePane: "창 닫기",
         newTerminal: "새 터미널",
+        newTerminalBelow: "아래에 새 터미널",
         searchFiles: "파일 검색",
         toggleCommandCenter: "명령 센터 토글",
         showArchived: "보관된 항목 보기",

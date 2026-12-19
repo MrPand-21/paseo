@@ -3420,6 +3420,7 @@ export const ar: TranslationResources = {
         moveTabDown: "حرك علامة التبويب لأسفل",
         closePane: "إغلاق الجزء",
         newTerminal: "محطة جديدة",
+        newTerminalBelow: "محطة جديدة بالأسفل",
         searchFiles: "البحث في الملفات",
         toggleCommandCenter: "تبديل مركز القيادة",
         showArchived: "عرض المؤرشفة",

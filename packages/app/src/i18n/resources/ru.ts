@@ -3461,6 +3461,7 @@ export const ru: TranslationResources = {
         moveTabDown: "Переместить вкладку вниз",
         closePane: "Закрыть панель",
         newTerminal: "Новый терминал",
+        newTerminalBelow: "Новый терминал снизу",
         searchFiles: "Поиск файлов",
         toggleCommandCenter: "Переключить командный центр",
         showArchived: "Показать архив",
