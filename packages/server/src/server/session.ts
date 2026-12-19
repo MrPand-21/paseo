@@ -262,6 +262,7 @@ import {
 import type { PlaionCommitRecapRequest } from "@getpaseo/protocol/plaion/ai";
 import { createOpenAiClient, readOpenAiConfig } from "./plaion/ai/openai-client.js";
 import { answerCommitRecapRequest } from "./plaion/commit-recap.js";
+import { answerConnectionsListRequest } from "./plaion/connections/registry.js";
 import {
   SUGGESTION_TIMELINE_TAIL_ROWS,
   answerSuggestNextMessageRequest,
@@ -3910,6 +3911,10 @@ export class Session {
   ): Promise<void> | undefined {
     if (msg.type === "plaion.ai.commit_recap.request") {
       return this.handlePlaionCommitRecapRequest(msg, source);
+    }
+    if (msg.type === "plaion.connections.list.request") {
+      this.emitForSource(answerConnectionsListRequest(msg), source);
+      return Promise.resolve();
     }
     return undefined;
   }

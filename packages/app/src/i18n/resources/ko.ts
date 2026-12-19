@@ -1,4 +1,5 @@
 import { en, type TranslationResources } from "./en";
+import { connections } from "./connections";
 import { mcpServer } from "./mcp-server";
 import { pluginSettings } from "./plugin-settings";
 
@@ -4136,4 +4137,5 @@ export const ko: TranslationResources = {
     retry: "다시 시도",
   },
   mcpServer: mcpServer.ko,
+  connections: connections.ko,
 };
