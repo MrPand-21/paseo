@@ -564,6 +564,12 @@ export const fr: TranslationResources = {
       trimmed: "Tronqué : {{reasons}}",
       reasonTailWindow: "historique antérieur hors fenêtre",
       reasonCharBudget: "limite de caractères",
+      switchedAccount: "Compte changé : {{from}} → {{to}} ({{detail}})",
+      limitFiveHour: "limite de 5 heures",
+      limitWeekly: "limite hebdomadaire",
+      limitWeeklyModel: "limite hebdomadaire du modèle",
+      limitUsage: "limite d’utilisation",
+      limitResets: "{{limit}}, réinitialisation {{time}}",
     },
     compaction: {
       loading: "Compaction…",

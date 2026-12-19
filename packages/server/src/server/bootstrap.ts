@@ -206,6 +206,7 @@ import type {
   ProviderOverride,
 } from "./agent/provider-launch-config.js";
 import { type PersistedConfig } from "./persisted-config.js";
+import { wireDaemonProviderRotation } from "./plaion/rotation/daemon.js";
 import { releaseWorkspaceServicePortPlan } from "./workspace-service-port-registry.js";
 import { FileObserver } from "./file-explorer/observer.js";
 import { ProjectConfigStore } from "../utils/paseo-config-file.js";
@@ -1221,6 +1222,15 @@ async function assemblePaseoDaemon({
   const unsubscribeObservedUsage = agentManager.onUsageObserved((agentId, observation) =>
     pluginRuntime.observeUsage(agentId, observation),
   );
+  // Plaion fork: an agent whose turn fails at a usage limit continues on another account.
+  const stopProviderRotation = wireDaemonProviderRotation({
+    agentManager,
+    logger,
+    paseoHome: config.paseoHome,
+    providerSnapshotManager,
+    pluginRuntime,
+    usageEnabled: () => daemonConfigStore.get().usage?.enabled !== false,
+  });
 
   const detachAgentStoragePersistence = attachAgentStoragePersistence(
     logger,
@@ -2428,6 +2438,7 @@ async function assemblePaseoDaemon({
       await mcpServer.stop().catch(() => undefined);
       await tunnelManager.closeAll().catch(() => undefined);
       unsubscribeObservedUsage();
+      stopProviderRotation();
       unsubscribeRunningAgentInvalidation();
       runningAgentCwdById.clear();
       await pluginRuntime.stopAllPlugins().catch(() => undefined);
@@ -2462,6 +2473,7 @@ async function assemblePaseoDaemon({
       // they serve has been closed, further down.
       unsubscribePluginProviders();
       unsubscribeObservedUsage();
+      stopProviderRotation();
       unsubscribeRunningAgentInvalidation();
       runningAgentCwdById.clear();
       unsubscribeServiceTunnelStatus();

@@ -557,6 +557,12 @@ export const en = {
       trimmed: "Trimmed: {{reasons}}",
       reasonTailWindow: "older history beyond window",
       reasonCharBudget: "character budget",
+      switchedAccount: "Switched account: {{from}} → {{to}} ({{detail}})",
+      limitFiveHour: "5-hour limit",
+      limitWeekly: "weekly limit",
+      limitWeeklyModel: "weekly model limit",
+      limitUsage: "usage limit",
+      limitResets: "{{limit}}, resets {{time}}",
     },
     compaction: {
       loading: "Compacting...",

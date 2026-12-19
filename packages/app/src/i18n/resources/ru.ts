@@ -566,6 +566,12 @@ export const ru: TranslationResources = {
       trimmed: "Сокращено: {{reasons}}",
       reasonTailWindow: "более ранняя история вне окна",
       reasonCharBudget: "лимит символов",
+      switchedAccount: "Аккаунт переключён: {{from}} → {{to}} ({{detail}})",
+      limitFiveHour: "лимит на 5 часов",
+      limitWeekly: "недельный лимит",
+      limitWeeklyModel: "недельный лимит модели",
+      limitUsage: "лимит использования",
+      limitResets: "{{limit}}, сброс {{time}}",
     },
     compaction: {
       loading: "Сжатие контекста...",

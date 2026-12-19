@@ -563,6 +563,12 @@ export const ptBR: TranslationResources = {
       trimmed: "Cortado: {{reasons}}",
       reasonTailWindow: "histórico anterior além da janela",
       reasonCharBudget: "limite de caracteres",
+      switchedAccount: "Conta trocada: {{from}} → {{to}} ({{detail}})",
+      limitFiveHour: "limite de 5 horas",
+      limitWeekly: "limite semanal",
+      limitWeeklyModel: "limite semanal do modelo",
+      limitUsage: "limite de uso",
+      limitResets: "{{limit}}, reinicia {{time}}",
     },
     compaction: {
       loading: "Compactando...",

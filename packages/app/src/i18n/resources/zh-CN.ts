@@ -558,6 +558,12 @@ export const zhCN: TranslationResources = {
       trimmed: "已裁剪：{{reasons}}",
       reasonTailWindow: "超出窗口的早期历史",
       reasonCharBudget: "字符预算限制",
+      switchedAccount: "已切换账号：{{from}} → {{to}}（{{detail}}）",
+      limitFiveHour: "5 小时限额",
+      limitWeekly: "每周限额",
+      limitWeeklyModel: "模型每周限额",
+      limitUsage: "用量限额",
+      limitResets: "{{limit}}，{{time}} 重置",
     },
     compaction: {
       loading: "正在压缩...",

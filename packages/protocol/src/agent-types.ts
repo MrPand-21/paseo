@@ -7,6 +7,7 @@ import type {
   AgentOptionToggleControlSchema,
 } from "./messages.js";
 import type { z } from "zod";
+import type { ProviderSwitchCause } from "./plaion/rotation.js";
 
 export type AgentProvider = string;
 
@@ -434,6 +435,8 @@ export interface ProviderSwitchTimelineItem {
   fromSessionId?: string | null;
   toSessionId?: string | null;
   context: ProviderSwitchContextSummary;
+  /** Present when the daemon switched by itself, e.g. at a usage limit. */
+  cause?: ProviderSwitchCause;
 }
 
 export interface AgentTaskItem {

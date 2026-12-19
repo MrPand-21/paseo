@@ -38,6 +38,16 @@ import { getAgentProviderDefinition } from "@getpaseo/protocol/provider-manifest
 
 export const MOCK_LOAD_TEST_PROVIDER_ID = "mock";
 export const MOCK_LOAD_TEST_DEFAULT_MODEL_ID = "five-minute-stream";
+/** The usage every mock login reports, so account rotation has a reading for its targets. */
+export const MOCK_LOAD_TEST_USAGE_WINDOWS: readonly {
+  id: string;
+  label: string;
+  usedPct: number;
+}[] = [
+  { id: "five_hour", label: "Session", usedPct: 12 },
+  { id: "weekly", label: "Weekly", usedPct: 30 },
+];
+const MOCK_USAGE_LIMIT_RESET_MS = 2 * 60 * 60 * 1000;
 const MOCK_LOAD_TEST_COMMAND: AgentSlashCommand = {
   name: "mock",
   description: "Reply without starting a turn",
@@ -273,6 +283,16 @@ function shouldEmitLongOptionsPermission(prompt: AgentPromptInput): boolean {
 
 function shouldEmitTurnFailure(prompt: AgentPromptInput): boolean {
   return /emit\s+(?:a\s+)?synthetic\s+turn\s+failure/i.test(promptToText(prompt));
+}
+
+// Read from the last text block only: after a provider switch the earlier blocks carry the
+// chat history, which quotes the prompt that asked for the failure.
+function shouldEmitUsageLimitFailure(prompt: AgentPromptInput): boolean {
+  const text =
+    typeof prompt === "string"
+      ? prompt
+      : (prompt.flatMap((block) => (block.type === "text" ? [block.text] : [])).at(-1) ?? "");
+  return /^\s*emit\s+(?:a\s+)?synthetic\s+usage\s+limit\s+failure/i.test(text);
 }
 
 function parseSteeringReplayShape(prompt: AgentPromptInput): SteeringReplayShape | null {
@@ -999,7 +1019,9 @@ export class MockLoadTestAgentSession implements AgentSession {
     const heldToolCallMs = parseHeldToolCallMs(prompt);
     const backgroundShellMs = parseBackgroundShellMs(prompt);
     const scheduleTurn = () => {
-      if (shouldEmitTurnFailure(prompt)) {
+      if (shouldEmitUsageLimitFailure(prompt)) {
+        this.scheduleUsageLimitFailedTurn(turn);
+      } else if (shouldEmitTurnFailure(prompt)) {
         this.scheduleFailedTurn(turn);
       } else if (promptToText(prompt) === "Stream separate Thinking paragraphs.") {
         this.emitTurnStarted(turn);
@@ -1322,6 +1344,48 @@ export class MockLoadTestAgentSession implements AgentSession {
         provider: this.provider,
         turnId: turn.turnId,
         error: "Requested mock provider failure",
+      });
+      turn.resolve({
+        sessionId: this.id,
+        finalText: "",
+        timeline: [],
+        canceled: false,
+      });
+    }, 0);
+    turn.timer.unref?.();
+  }
+
+  /** Fails the turn the way Claude does at a usage limit: the full window, then `rate_limit`. */
+  private scheduleUsageLimitFailedTurn(turn: ActiveTurn): void {
+    turn.timer = setTimeout(() => {
+      if (this.activeTurn !== turn) {
+        return;
+      }
+      this.clearTurnTimer(turn);
+      this.emitTurnStarted(turn);
+      this.activeTurn = null;
+      // Not remembered: a usage reading is no part of the history a resumed session replays.
+      for (const listener of this.listeners) {
+        listener({
+          type: "usage_observed",
+          provider: this.provider,
+          sourceId: MOCK_LOAD_TEST_PROVIDER_ID,
+          windows: [
+            {
+              id: "five_hour",
+              label: "Session",
+              usedPct: 100,
+              resetsAt: new Date(Date.now() + MOCK_USAGE_LIMIT_RESET_MS).toISOString(),
+            },
+          ],
+        });
+      }
+      this.emit({
+        type: "turn_failed",
+        provider: this.provider,
+        turnId: turn.turnId,
+        error: "You've hit your 5-hour limit",
+        code: "rate_limit",
       });
       turn.resolve({
         sessionId: this.id,

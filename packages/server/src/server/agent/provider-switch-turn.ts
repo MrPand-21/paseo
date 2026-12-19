@@ -6,6 +6,7 @@ import {
   AgentProviderSwitchStartError,
   type AgentManager,
   type ManagedAgent,
+  type SwitchAgentProviderInput,
 } from "./agent-manager.js";
 import {
   AgentTurnBusyError,
@@ -25,6 +26,8 @@ export interface ProviderSwitchTurn {
   prompt: AgentPromptInput;
   uploadedImages?: readonly UploadedImage[];
   messageId: string;
+  /** Why the daemon switches by itself; shown on the timeline marker. */
+  cause?: SwitchAgentProviderInput["cause"];
   /** Cut a running turn for the switch. Otherwise the switch is rejected while one runs. */
   interruptRunning?: boolean;
   /** Runs once the target provider is committed, before its first turn starts. */
@@ -50,6 +53,7 @@ export async function startProviderSwitchTurn(
     providerOptions: providerSwitch.providerOptions,
     prompt: turn.prompt,
     messageId,
+    cause: turn.cause,
     interruptRunning: turn.interruptRunning,
     admitFirstTurn: async (result, switchReservationToken) => {
       try {

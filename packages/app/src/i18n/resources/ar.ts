@@ -566,6 +566,12 @@ export const ar: TranslationResources = {
       trimmed: "تم الاقتطاع: {{reasons}}",
       reasonTailWindow: "سجل أقدم خارج النطاق",
       reasonCharBudget: "حد الأحرف",
+      switchedAccount: "تم تبديل الحساب: {{from}} ← {{to}} ({{detail}})",
+      limitFiveHour: "حد 5 ساعات",
+      limitWeekly: "الحد الأسبوعي",
+      limitWeeklyModel: "الحد الأسبوعي للنموذج",
+      limitUsage: "حد الاستخدام",
+      limitResets: "{{limit}}، يُعاد ضبطه {{time}}",
     },
     compaction: {
       loading: "الضغط...",

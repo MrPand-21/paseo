@@ -9,6 +9,7 @@ import type {
   UploadedImage,
   McpToolIdentity,
 } from "@getpaseo/protocol/agent-types";
+import type { ProviderSwitchCause } from "@getpaseo/protocol/plaion/rotation";
 import { timelineItemIdentity } from "@getpaseo/protocol/timeline-identity";
 import type { AgentAttachment, AgentStreamEventPayload } from "@getpaseo/protocol/messages";
 import type { AttachmentMetadata } from "@/attachments/types";
@@ -112,6 +113,7 @@ export interface ProviderSwitchItem {
   fromSessionId?: string | null;
   toSessionId?: string | null;
   context?: ProviderSwitchContextSummary;
+  cause?: ProviderSwitchCause;
 }
 
 export function createPendingProviderSwitchItem(params: {
@@ -1836,6 +1838,7 @@ function reduceTimelineProviderSwitch(
       ...(item.fromSessionId !== undefined ? { fromSessionId: item.fromSessionId } : {}),
       ...(item.toSessionId !== undefined ? { toSessionId: item.toSessionId } : {}),
       context: item.context,
+      ...(item.cause ? { cause: item.cause } : {}),
     };
     return [...state.slice(0, pendingIndex), upgraded, ...state.slice(pendingIndex + 1)];
   }
@@ -1852,6 +1855,7 @@ function reduceTimelineProviderSwitch(
     ...(item.fromSessionId !== undefined ? { fromSessionId: item.fromSessionId } : {}),
     ...(item.toSessionId !== undefined ? { toSessionId: item.toSessionId } : {}),
     context: item.context,
+    ...(item.cause ? { cause: item.cause } : {}),
   };
 
   // Defense in depth: if an unanchored optimistic user message is already at the tail,
