@@ -1034,6 +1034,10 @@ export const fr: TranslationResources = {
       hideFolderTree: "Masquer l’arborescence des dossiers",
     },
     git: {
+      commitBox: {
+        label: "Message du commit",
+        placeholder: "Message, ou laissez vide pour en générer un",
+      },
       actions: {
         moreOptions: "Plus d’options",
         moreActions: "Plus d’actions",

@@ -1019,6 +1019,10 @@ export const zhCN: TranslationResources = {
       hideFolderTree: "隐藏文件夹树",
     },
     git: {
+      commitBox: {
+        label: "Commit 消息",
+        placeholder: "消息，留空则自动生成",
+      },
       actions: {
         moreOptions: "更多选项",
         moreActions: "更多操作",

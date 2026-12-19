@@ -1028,6 +1028,10 @@ export const ja: TranslationResources = {
       hideFolderTree: "フォルダツリーを非表示",
     },
     git: {
+      commitBox: {
+        label: "コミットメッセージ",
+        placeholder: "メッセージ（空欄なら自動生成）",
+      },
       actions: {
         moreOptions: "その他のオプション",
         moreActions: "その他のアクション",

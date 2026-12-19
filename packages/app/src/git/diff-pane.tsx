@@ -55,6 +55,7 @@ import {
 import { resolveWorktreeDiffFilePaths, resolveWorktreeScope } from "@/workspace/file-open";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { GitActionsSplitButton } from "@/git/actions-split-button";
+import { ChangesCommitSection } from "@/git/changes-commit-section";
 import type { GitActions } from "@/git/policy";
 import { BranchSwitcher } from "@/components/branch-switcher";
 import { useGitActions } from "@/git/use-actions";
@@ -2069,6 +2070,15 @@ export function ChangesSurface({
           compact={isMobile}
           repository={changesHeaderModel.repository}
           comparison={changesHeaderModel.comparison}
+          sidebarSurface={presentation === "tree"}
+        />
+      ) : null}
+
+      {isGit && !isMobile && presentation !== "diff" ? (
+        <ChangesCommitSection
+          serverId={serverId}
+          cwd={cwd}
+          gitActions={gitActions}
           sidebarSurface={presentation === "tree"}
         />
       ) : null}

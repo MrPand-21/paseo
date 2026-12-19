@@ -1031,6 +1031,10 @@ export const ar: TranslationResources = {
       hideFolderTree: "إخفاء شجرة المجلدات",
     },
     git: {
+      commitBox: {
+        label: "رسالة الإيداع",
+        placeholder: "الرسالة، أو اتركها فارغة لإنشائها تلقائيًا",
+      },
       actions: {
         moreOptions: "المزيد من الخيارات",
         moreActions: "المزيد من الإجراءات",

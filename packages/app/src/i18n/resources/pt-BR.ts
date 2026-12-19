@@ -1028,6 +1028,10 @@ export const ptBR: TranslationResources = {
       hideFolderTree: "Ocultar árvore de pastas",
     },
     git: {
+      commitBox: {
+        label: "Mensagem do commit",
+        placeholder: "Mensagem, ou deixe vazio para gerar uma",
+      },
       actions: {
         moreOptions: "Mais opções",
         moreActions: "Mais ações",

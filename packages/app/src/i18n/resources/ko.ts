@@ -1024,6 +1024,10 @@ export const ko: TranslationResources = {
       hideFolderTree: "폴더 트리 숨기기",
     },
     git: {
+      commitBox: {
+        label: "커밋 메시지",
+        placeholder: "메시지 (비워 두면 자동 생성)",
+      },
       actions: {
         moreOptions: "옵션 더 보기",
         moreActions: "작업 더 보기",

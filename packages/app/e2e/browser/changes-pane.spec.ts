@@ -470,9 +470,9 @@ test("All changes combines committed and pending edits and preserves an unfinish
   await test.step("committing the same contents preserves the rendered comparison", async () => {
     execFileSync("git", ["add", "--all"], { cwd: workspace.repoPath });
     execFileSync("git", ["commit", "-m", "Commit pending changes"], { cwd: workspace.repoPath });
-    await expect(page.getByTestId("changes-primary-cta")).toContainText("Merge", {
-      timeout: 30_000,
-    });
+    await expect(commitSection(page).commit).toBeDisabled({ timeout: 30_000 });
+    await expect(await openMoreGitActions(page)).toContainText("Merge");
+    await page.keyboard.press("Escape");
     await expect(mode).toContainText("All changes");
     await expectNetComparisonFiles(page, ["a-tracked.ts", "b-committed.ts", "c-untracked.txt"]);
     await expectRenderedAddedLine(page, "working");
@@ -491,15 +491,16 @@ test("Changes offers Push for a branch that was never pushed and the push sets i
     execFileSync("git", ["checkout", "-b", "feature"], { cwd: repoPath });
   });
   await openWorkspaceChangesSurface(page, workspace);
-  const primary = page.getByTestId("changes-primary-cta");
+  const { commit, push } = commitSection(page);
 
-  await test.step("committing the edit makes Push the primary action", async () => {
-    await expect(primary).toHaveAccessibleName("Commit", { timeout: 30_000 });
+  await test.step("committing the edit leaves Push as the action to take", async () => {
+    await expect(commit).toBeEnabled({ timeout: 30_000 });
     commitAllWithGit(workspace.repoPath, "Feature work");
-    await expect(primary).toHaveAccessibleName("Push", { timeout: 30_000 });
+    await expect(commit).toBeDisabled({ timeout: 30_000 });
+    await expect(push).toBeEnabled({ timeout: 30_000 });
   });
   await test.step("Push sends the branch and sets its upstream", async () => {
-    await primary.click();
+    await push.click();
     await expect
       .poll(() => remoteBranchHead(workspace, "feature"), { timeout: 30_000 })
       .toBe(localHead(workspace));
@@ -507,7 +508,7 @@ test("Changes offers Push for a branch that was never pushed and the push sets i
     await expect
       .poll(() => branchUpstream(workspace, "feature"), { timeout: 30_000 })
       .toBe("origin/feature");
-    await expect(primary).not.toHaveAccessibleName("Push", { timeout: 30_000 });
+    await expect(push).toBeDisabled({ timeout: 30_000 });
   });
 });
 
@@ -520,14 +521,15 @@ test("Changes pushes and pulls a branch whose only remote is not named origin", 
     execFileSync("git", ["config", "pull.rebase", "false"], { cwd: repoPath });
   });
   await openWorkspaceChangesSurface(page, workspace);
-  const primary = page.getByTestId("changes-primary-cta");
+  const { commit, pull, push } = commitSection(page);
 
   await test.step("a branch that is ahead offers Push and the push updates the remote", async () => {
-    await expect(primary).toHaveAccessibleName("Commit", { timeout: 30_000 });
+    await expect(commit).toBeEnabled({ timeout: 30_000 });
     commitAllWithGit(workspace.repoPath, "Local work");
     expect(trackingStatus(workspace)).toBe("## main...doras-mono/main [ahead 1]");
-    await expect(primary).toHaveAccessibleName("Push", { timeout: 30_000 });
-    await primary.click();
+    await expect(push).toBeEnabled({ timeout: 30_000 });
+    await expect(pull).toBeDisabled();
+    await push.click();
     await expectInSyncWithRemote(workspace);
     expect(remoteBranchSubjects(workspace, "main")).toContain("Local work");
     await expectNoGitActionLeft(page);
@@ -536,8 +538,9 @@ test("Changes pushes and pulls a branch whose only remote is not named origin", 
     pushTeammateCommits(workspace, ["Teammate one", "Teammate two"]);
     fetchRemote(workspace, "doras-mono");
     expect(trackingStatus(workspace)).toBe("## main...doras-mono/main [behind 2]");
-    await expect(primary).toHaveAccessibleName("Pull", { timeout: 30_000 });
-    await primary.click();
+    await expect(pull).toBeEnabled({ timeout: 30_000 });
+    await expect(push).toBeDisabled();
+    await pull.click();
     await expectInSyncWithRemote(workspace);
     expect(localBranchSubjects(workspace)).toEqual(
       expect.arrayContaining(["Local work", "Teammate one", "Teammate two"]),
@@ -550,9 +553,8 @@ test("Changes pushes and pulls a branch whose only remote is not named origin", 
     pushTeammateCommits(workspace, ["Teammate three", "Teammate four"]);
     fetchRemote(workspace, "doras-mono");
     expect(trackingStatus(workspace)).toBe("## main...doras-mono/main [ahead 1, behind 2]");
-    await expect(primary).toHaveAccessibleName("Pull", { timeout: 30_000 });
-    await page.getByTestId("changes-primary-cta-caret").click();
-    await page.getByTestId("changes-menu-pull-and-push").click();
+    await expect(pull).toBeEnabled({ timeout: 30_000 });
+    await (await openMoreGitActions(page)).getByTestId("changes-menu-pull-and-push").click();
     await expectInSyncWithRemote(workspace);
     expect(remoteBranchSubjects(workspace, "main")).toEqual(
       expect.arrayContaining(["More local work", "Teammate three", "Teammate four"]),
@@ -1526,9 +1528,9 @@ test("Changes keeps review navigation and controls inside its workspace tab", as
   await expect(diffHeaderForPath(visiblePanel, "src/zz-deleted.ts")).toHaveAccessibleName(
     "src/zz-deleted.ts, +0, -1",
   );
-  await expect(visiblePanel.getByTestId("changes-primary-cta")).toHaveCount(0);
-  await expect(page.getByTestId("changes-primary-cta")).toHaveCount(1);
-  await expect(page.getByTestId("changes-primary-cta")).toContainText("Commit");
+  await expect(visiblePanel.getByTestId("changes-commit-section")).toHaveCount(0);
+  await expect(page.getByTestId("changes-commit-section")).toHaveCount(1);
+  await expect(commitSection(page).commit).toBeEnabled();
   await expect(visiblePanel.getByTestId("diff-file-0-body")).toBeVisible();
   await visiblePanel.getByTestId("diff-file-0-toggle").click();
   await expect(visiblePanel.getByTestId("diff-file-0-body")).not.toBeVisible();
@@ -2637,19 +2639,40 @@ async function chooseBase(page: Page, picker: Locator, label: string): Promise<v
 
 // Merging, merging the base in and opening a PR only make sense on a branch off the base.
 async function expectNoFeatureActions(page: Page): Promise<void> {
-  await expect(page.getByTestId("changes-primary-cta")).toHaveAccessibleName("Archive workspace", {
-    timeout: 30_000,
-  });
-  await page.getByTestId("changes-primary-cta-caret").click();
-  await expect(page.getByTestId("changes-primary-cta-menu")).toBeVisible();
+  const menu = await openMoreGitActions(page);
+  await expect(menu.getByTestId("workspace-archive-action")).toBeVisible();
   for (const action of ["merge-branch", "merge-from-base", "pr"]) {
-    await expect(page.getByTestId(`changes-menu-${action}`)).toHaveCount(0);
+    await expect(menu.getByTestId(`changes-menu-${action}`)).toHaveCount(0);
   }
   await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
 }
 
 async function expectNoGitActionLeft(page: Page): Promise<void> {
-  await expect(page.getByTestId("changes-primary-cta")).toBeHidden({ timeout: 30_000 });
+  const { commit, pull, push } = commitSection(page);
+  await expect(commit).toBeDisabled({ timeout: 30_000 });
+  await expect(pull).toBeDisabled({ timeout: 30_000 });
+  await expect(push).toBeDisabled({ timeout: 30_000 });
+}
+
+// A wide layout runs git actions from the Changes pane, not from the workspace header.
+function commitSection(page: Page) {
+  const section = page.getByTestId("changes-commit-section").filter({ visible: true });
+  return {
+    commit: section.getByTestId("changes-commit-button"),
+    pull: section.getByTestId("changes-pull-button"),
+    push: section.getByTestId("changes-push-button"),
+    more: section.getByTestId("changes-commit-more"),
+  };
+}
+
+async function openMoreGitActions(page: Page): Promise<Locator> {
+  const { more } = commitSection(page);
+  await expect(more).toBeVisible({ timeout: 30_000 });
+  await more.click();
+  const menu = page.getByTestId("changes-commit-more-menu");
+  await expect(menu).toBeVisible();
+  return menu;
 }
 
 function localBranchSubjects(workspace: RemoteWorkspace): string[] {

@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { queryClient as appQueryClient } from "@/data/query-client";
 import { useSessionStore } from "@/stores/session-store";
 import { invalidateCheckoutGitQueriesForClient } from "@/git/query-keys";
+import { takeCommitMessageDraft } from "@/git/commit-message-draft";
 import { i18n } from "@/i18n/i18next";
 import { normalizeWorkspacePath } from "@/utils/workspace-identity";
 
@@ -190,10 +191,12 @@ export const useCheckoutGitActionsStore = create<CheckoutGitActionsStoreState>()
       actionId: "commit",
       run: async () => {
         const client = resolveClient(serverId);
-        const payload = await client.checkoutCommit(cwd, { addAll: true });
+        const draft = takeCommitMessageDraft({ serverId, cwd });
+        const payload = await client.checkoutCommit(cwd, { addAll: true, message: draft.message });
         if (payload.error) {
           throw new Error(payload.error.message);
         }
+        draft.clear();
       },
     });
   },

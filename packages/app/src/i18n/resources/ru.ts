@@ -1034,6 +1034,10 @@ export const ru: TranslationResources = {
       hideFolderTree: "Скрыть дерево папок",
     },
     git: {
+      commitBox: {
+        label: "Сообщение коммита",
+        placeholder: "Сообщение, или оставьте пустым для автогенерации",
+      },
       actions: {
         moreOptions: "Дополнительные параметры",
         moreActions: "Дополнительные действия",

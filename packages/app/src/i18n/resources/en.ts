@@ -1020,6 +1020,10 @@ export const en = {
       hideFolderTree: "Hide folder tree",
     },
     git: {
+      commitBox: {
+        label: "Commit message",
+        placeholder: "Message, or leave empty to generate one",
+      },
       actions: {
         moreOptions: "More options",
         moreActions: "More actions",

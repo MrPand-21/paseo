@@ -2788,11 +2788,13 @@ function WorkspaceScreenContent({
         {hasNavigationHistory(isMobile) ? <NavigationHeaderButtons workspace={workspace} /> : null}
         {workspaceDirectory ? (
           <>
-            <WorkspaceActions
-              serverId={normalizedServerId}
-              workspaceId={normalizedWorkspaceId}
-              cwd={workspaceDirectory}
-            />
+            {isMobile ? (
+              <WorkspaceActions
+                serverId={normalizedServerId}
+                workspaceId={normalizedWorkspaceId}
+                cwd={workspaceDirectory}
+              />
+            ) : null}
             {explorerHeaderAction.end}
           </>
         ) : null}

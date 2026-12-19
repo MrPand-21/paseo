@@ -32,6 +32,7 @@ import {
   undoButton,
   workspaceRow,
 } from "../support/helpers/workspace-archive-undo";
+import { openChangesTreePanel } from "../support/helpers/workspace-tabs";
 import {
   waitForSidebarHydration,
   waitForWorkspaceInSidebar,
@@ -54,9 +55,15 @@ async function refreshCheckout(client: DaemonClient, directory: string): Promise
   }
 }
 
-// A clean Paseo worktree's primary git action in the workspace header is Archive.
-function gitActionsArchiveButton(page: Page) {
-  return page.getByTestId("changes-primary-cta").and(page.getByLabel("Archive workspace"));
+// A wide layout keeps a worktree's git actions in the Changes pane; Archive sits in its menu.
+async function archiveFromGitActions(page: Page): Promise<void> {
+  await openChangesTreePanel(page);
+  const section = page.getByTestId("changes-commit-section").filter({ visible: true });
+  await section.getByTestId("changes-commit-more").click();
+  await page
+    .getByTestId("changes-commit-more-menu")
+    .getByTestId("workspace-archive-action")
+    .click();
 }
 
 async function clickRowArchiveButton(page: Page, workspaceId: string): Promise<void> {
@@ -566,7 +573,7 @@ test.describe("Workspace archive risk warning for worktree backing", () => {
     const openedRoute = await archiveWhileOpeningAnotherWorkspace(
       page,
       "archive-risk-switch-git",
-      () => gitActionsArchiveButton(page).click(),
+      () => archiveFromGitActions(page),
     );
     await expectAppRoute(page, openedRoute);
   });
@@ -654,7 +661,7 @@ test.describe("Workspace archive risk warning for worktree backing", () => {
     await workspaceRow(page, worktree.workspaceId).click();
     await expectAppRoute(page, buildHostWorkspaceRoute(getServerId(), worktree.workspaceId));
 
-    await gitActionsArchiveButton(page).click();
+    await archiveFromGitActions(page);
 
     await expect.poll(() => new URL(page.url()).pathname).toBe("/new");
     await expectWorkspaceAbsentFromSidebar(page, worktree.workspaceId);
