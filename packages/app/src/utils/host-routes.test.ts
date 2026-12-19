@@ -260,6 +260,7 @@ describe("host settings section slugs", () => {
     expect(normalizeHostSectionSlug("terminals")).toBe("terminals");
     expect(normalizeHostSectionSlug("plugins")).toBe("plugins");
     expect(normalizeHostSectionSlug("devices")).toBe("devices");
+    expect(normalizeHostSectionSlug("plaion-connections")).toBe("plaion-connections");
     expect(normalizeHostSectionSlug("daemon")).toBe("daemon");
   });
 

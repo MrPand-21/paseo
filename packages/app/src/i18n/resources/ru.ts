@@ -1,4 +1,5 @@
 import { en, type TranslationResources } from "./en";
+import { connections } from "./connections";
 import { mcpServer } from "./mcp-server";
 import { pluginSettings } from "./plugin-settings";
 
@@ -4182,4 +4183,5 @@ export const ru: TranslationResources = {
     retry: "Повторить",
   },
   mcpServer: mcpServer.ru,
+  connections: connections.ru,
 };
