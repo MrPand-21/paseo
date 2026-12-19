@@ -182,6 +182,8 @@ import {
   PlaionConnectionsFeatureFlags,
   PlaionConnectionsListRequestSchema,
   PlaionConnectionsListResponseSchema,
+  PlaionConnectionsUpdateRequestSchema,
+  PlaionConnectionsUpdateResponseSchema,
 } from "./plaion/connections.js";
 import {
   PlaionComposerSuggestNextMessageRequestSchema,
@@ -4330,6 +4332,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   PlaionFileEntryImportRequestSchema,
   PlaionCommitRecapRequestSchema,
   PlaionConnectionsListRequestSchema,
+  PlaionConnectionsUpdateRequestSchema,
   PlaionSearchRequestSchema,
   ClearAgentAttentionMessageSchema,
   ClientHeartbeatMessageSchema,
@@ -8897,6 +8900,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   PlaionFileEntryImportResponseSchema,
   PlaionCommitRecapResponseSchema,
   PlaionConnectionsListResponseSchema,
+  PlaionConnectionsUpdateResponseSchema,
   PlaionSearchResponseSchema,
   ListProviderModelsResponseMessageSchema,
   ListProviderModesResponseMessageSchema,

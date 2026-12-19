@@ -128,6 +128,10 @@ import {
 } from "./agent/timeline/index.js";
 import { openDaemonDatabase, type DaemonDatabase } from "./database/index.js";
 import { AgentStorage } from "./agent/agent-storage.js";
+import { setWhatsAppBridge } from "./plaion/connections/registry.js";
+import { createAgentPort, toAgentEvent } from "./plaion/connections/whatsapp/agent-port.js";
+import { WhatsAppBridge } from "./plaion/connections/whatsapp/bridge.js";
+import { startBaileysTransport } from "./plaion/connections/whatsapp/transport.js";
 import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer, createPaseoMcpServer } from "./agent/mcp-server.js";
 import { mcpServerSchema, PaseoMcpServer } from "./mcp-server/index.js";
@@ -1221,6 +1225,31 @@ async function assemblePaseoDaemon({
   const unsubscribeObservedUsage = agentManager.onUsageObserved((agentId, observation) =>
     pluginRuntime.observeUsage(agentId, observation),
   );
+
+  const whatsappBridge = new WhatsAppBridge({
+    dir: path.join(config.paseoHome, "plaion", "whatsapp"),
+    logger,
+    startTransport: startBaileysTransport,
+  });
+  whatsappBridge.attachAgents(
+    createAgentPort({
+      agentManager,
+      agentStorage,
+      agentMessages: () => wsServer?.agentMessages ?? null,
+      logger,
+    }),
+  );
+  setWhatsAppBridge(whatsappBridge);
+  const unsubscribeWhatsApp = agentManager.subscribe(
+    (event) => {
+      const agentEvent = toAgentEvent(event);
+      if (agentEvent) whatsappBridge.onAgentEvent(agentEvent);
+    },
+    { replayState: false },
+  );
+  whatsappBridge.start().catch((err: unknown) => {
+    logger.warn({ err }, "WhatsApp bridge could not start");
+  });
 
   const detachAgentStoragePersistence = attachAgentStoragePersistence(
     logger,
@@ -2428,6 +2457,9 @@ async function assemblePaseoDaemon({
       await mcpServer.stop().catch(() => undefined);
       await tunnelManager.closeAll().catch(() => undefined);
       unsubscribeObservedUsage();
+      unsubscribeWhatsApp();
+      whatsappBridge.dispose();
+      setWhatsAppBridge(null);
       unsubscribeRunningAgentInvalidation();
       runningAgentCwdById.clear();
       await pluginRuntime.stopAllPlugins().catch(() => undefined);
@@ -2462,6 +2494,9 @@ async function assemblePaseoDaemon({
       // they serve has been closed, further down.
       unsubscribePluginProviders();
       unsubscribeObservedUsage();
+      unsubscribeWhatsApp();
+      whatsappBridge.dispose();
+      setWhatsAppBridge(null);
       unsubscribeRunningAgentInvalidation();
       runningAgentCwdById.clear();
       unsubscribeServiceTunnelStatus();

@@ -6789,6 +6789,17 @@ export class DaemonClientCore {
     });
   }
 
+  /** Send only to a host that advertises `server_info.features.plaionConnections`. */
+  async updatePlaionConnection(input: {
+    connectionId: string;
+    action: "link" | "unlink" | "set_allowed";
+    allowed?: string[];
+  }): Promise<CorrelatedResponsePayload<"plaion.connections.update.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"plaion.connections.update.response">({
+      message: { type: "plaion.connections.update.request", ...input },
+    });
+  }
+
   /** Send only to a host that advertises `server_info.features.plaionFileMove`. */
   async movePlaionFileEntry(input: {
     cwd: string;

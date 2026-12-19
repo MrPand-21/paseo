@@ -11,6 +11,32 @@ export interface ConnectionsClient {
     features?: { plaionConnections?: boolean } | null;
   } | null;
   listPlaionConnections(): Promise<{ connections: PlaionConnection[] }>;
+  updatePlaionConnection(input: ConnectionUpdate): Promise<{
+    connections: PlaionConnection[];
+    error: string | null;
+  }>;
+}
+
+export interface ConnectionUpdate {
+  connectionId: string;
+  action: "link" | "unlink" | "set_allowed";
+  allowed?: string[];
+}
+
+// A code to scan changes every few seconds and the link completes on the phone, so the page asks
+// again while a connection is linking.
+const LINKING_POLL_MS = 2000;
+
+/** Numbers as the owner typed them, split on commas and line breaks. */
+export function parseAllowedNumbers(text: string): string[] {
+  return text
+    .split(/[,;\n]/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+}
+
+export function formatAllowedNumbers(allowed: readonly string[] | undefined): string {
+  return (allowed ?? []).map((digits) => `+${digits}`).join(", ");
 }
 
 /** Where the model finds the host's client. The client changes as the host reconnects. */
@@ -72,6 +98,7 @@ export function createConnectionsModel(host: ConnectionsHost) {
   let state: ConnectionsState = OFFLINE;
   let client: ConnectionsClient | null = null;
   let stopHost: (() => void) | null = null;
+  let poll: ReturnType<typeof setTimeout> | null = null;
   const listeners = new Set<() => void>();
 
   const publish = (next: ConnectionsState) => {
@@ -79,13 +106,24 @@ export function createConnectionsModel(host: ConnectionsHost) {
     for (const listener of listeners) listener();
   };
 
+  const stopPoll = () => {
+    if (poll) clearTimeout(poll);
+    poll = null;
+  };
+
+  const settle = (from: ConnectionsClient, connections: ConnectionsLoad) => {
+    if (client !== from) return;
+    publish({ host: "online", connections });
+    stopPoll();
+    const linking =
+      connections.kind === "ready" && connections.value.some((one) => one.status === "linking");
+    if (linking) poll = setTimeout(() => load(from), LINKING_POLL_MS);
+  };
+
   const load = (from: ConnectionsClient) => {
-    const settle = (connections: ConnectionsLoad) => {
-      if (client === from) publish({ host: "online", connections });
-    };
     from.listPlaionConnections().then(
-      (payload) => settle({ kind: "ready", value: payload.connections }),
-      (error: unknown) => settle({ kind: "error", message: errorMessage(error) }),
+      (payload) => settle(from, { kind: "ready", value: payload.connections }),
+      (error: unknown) => settle(from, { kind: "error", message: errorMessage(error) }),
     );
   };
 
@@ -95,6 +133,7 @@ export function createConnectionsModel(host: ConnectionsHost) {
     const next = candidate?.getLastServerInfoMessage() ? candidate : null;
     if (next === client) return;
     client = next;
+    stopPoll();
     if (!next) {
       publish(OFFLINE);
       return;
@@ -109,6 +148,18 @@ export function createConnectionsModel(host: ConnectionsHost) {
 
   return {
     getSnapshot: (): ConnectionsState => state,
+    /** Resolves to what went wrong, or null. The list is refreshed either way. */
+    async update(input: ConnectionUpdate): Promise<string | null> {
+      const from = client;
+      if (!from) return "This host is offline";
+      try {
+        const payload = await from.updatePlaionConnection(input);
+        settle(from, { kind: "ready", value: payload.connections });
+        return payload.error;
+      } catch (error) {
+        return errorMessage(error);
+      }
+    },
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
       if (!stopHost) {
@@ -120,6 +171,7 @@ export function createConnectionsModel(host: ConnectionsHost) {
         if (listeners.size > 0) return;
         stopHost?.();
         stopHost = null;
+        stopPoll();
         client = null;
         state = OFFLINE;
       };
