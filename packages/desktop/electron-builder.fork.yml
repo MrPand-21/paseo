@@ -1,8 +1,10 @@
-# The fork's local macOS build: its own bundle id, signed ad hoc, never published.
-# productName stays Paseo because the helper apps, the bundled CLI and the signing script find
-# each other by that name. Install the result as "Paseo Fork.app" (FORK_APP_NAME in src/fork.ts).
+# The fork's local macOS build: its own name and bundle id, signed ad hoc, never published.
+# productName and executableName must both equal FORK_APP_NAME in src/fork.ts: Electron finds its
+# helper apps by the product name, and the daemon launcher finds them by the executable name.
 extends: ./electron-builder.yml
 appId: sh.paseo.desktop.fork
+productName: Plaion
+executableName: Plaion
 directories:
   output: release-fork
 publish: null
@@ -11,5 +13,3 @@ mac:
   notarize: false
   # Ad-hoc signatures carry no team id, which hardened-runtime library validation requires.
   hardenedRuntime: false
-  extendInfo:
-    CFBundleDisplayName: Paseo Fork

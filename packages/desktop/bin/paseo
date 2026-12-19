@@ -22,6 +22,13 @@ RESOURCES_DIR=$(CDPATH= cd -- "${SCRIPT_DIR}/.." && pwd)
 
 MACOS_DIR="${RESOURCES_DIR}/../MacOS"
 MACOS_HELPER_EXECUTABLE="${RESOURCES_DIR}/../Frameworks/Paseo Helper (Plugin).app/Contents/MacOS/Paseo Helper (Plugin)"
+# A fork build names the app, and so its helpers, differently.
+for HELPER_CANDIDATE in "${RESOURCES_DIR}/../Frameworks/"*" Helper (Plugin).app/Contents/MacOS/"*" Helper (Plugin)"; do
+  if [ -x "${HELPER_CANDIDATE}" ]; then
+    MACOS_HELPER_EXECUTABLE="${HELPER_CANDIDATE}"
+    break
+  fi
+done
 
 # macOS CLI invocations must enter Electron through the Plugin Helper: it runs
 # as an LSUIElement agent (avoiding main APPL Dock/UI lifecycle inheritance)
