@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { gotoAppShell, openSettings } from "./app";
 import { wsRoutePatternForPort } from "./daemon-port";
+import { startIsolatedHostDaemon } from "./isolated-host-daemon";
 import { getServerId } from "./server-id";
 
 const ARTIFACT_DIR = process.env.PLAION_CONNECTIONS_ARTIFACT_DIR?.trim() || null;
@@ -17,13 +18,46 @@ export async function openConnectionsSettings(page: Page, serverId = getServerId
   await expect(page.getByTestId("page-title")).toHaveText("Connections");
 }
 
-/** Saves `<name>-dark` and `<name>-light` when `PLAION_CONNECTIONS_ARTIFACT_DIR` is set. */
-export async function captureConnectionsScreenshots(page: Page, name: string): Promise<void> {
+/**
+ * A host whose WhatsApp link is a stand-in: Link succeeds at once and a short scripted exchange
+ * arrives, without reaching WhatsApp's servers.
+ */
+export async function startLinkableDaemon(): Promise<{
+  serverId: string;
+  label: string;
+  endpoint: string;
+  close(): Promise<void>;
+}> {
+  const daemon = await startIsolatedHostDaemon("connections-linkable", {
+    environment: { ...process.env, PLAION_WHATSAPP_FAKE: "1" },
+  });
+  return {
+    serverId: daemon.serverId,
+    label: "Linkable host",
+    endpoint: `127.0.0.1:${daemon.port}`,
+    close: () => daemon.close(),
+  };
+}
+
+/**
+ * Saves `<name>-dark` and `<name>-light` when `PLAION_CONNECTIONS_ARTIFACT_DIR` is set. A change
+ * of colour scheme closes an open sheet, so `ready` puts the page back before each picture.
+ */
+export async function captureConnectionsScreenshots(
+  page: Page,
+  name: string,
+  ready?: () => Promise<void>,
+): Promise<void> {
   if (!ARTIFACT_DIR) return;
   await mkdir(ARTIFACT_DIR, { recursive: true });
   for (const colorScheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.waitForTimeout(250);
+    if (ready) {
+      await ready();
+      // A sheet fades in.
+      await page.waitForTimeout(500);
+    }
     await page.screenshot({ path: path.join(ARTIFACT_DIR, `${name}-${colorScheme}.png`) });
   }
 }
