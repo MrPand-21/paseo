@@ -25,6 +25,22 @@ export function getProviderSwitchLabel({ from, to, cause, now }: ProviderSwitchL
   return i18n.t("message.providerSwitch.switchedAccount", { from, to, detail });
 }
 
+/** A notification line in the app's language when the daemon said why it wrote it. */
+export function getNotificationMessage(input: {
+  message: string;
+  cause?: ProviderSwitchCause;
+  now?: Date;
+}): string {
+  const { message, cause, now } = input;
+  if (cause?.kind !== "usage_wait" || !cause.account || !cause.resetsAt) return message;
+  const resets = new Date(cause.resetsAt);
+  if (!Number.isFinite(resets.getTime())) return message;
+  return i18n.t("message.providerSwitch.waitingForReset", {
+    time: formatMessageTimestamp(resets, now),
+    account: cause.account,
+  });
+}
+
 function limitName(window: string | undefined): string {
   if (window === "five_hour") return i18n.t("message.providerSwitch.limitFiveHour");
   if (window === "weekly") return i18n.t("message.providerSwitch.limitWeekly");

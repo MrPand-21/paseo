@@ -481,6 +481,8 @@ export type AgentTimelineItem =
       type: "notification";
       level: "info" | "warning" | "error";
       message: string;
+      /** Plaion fork: present on a line the daemon wrote for a known reason. */
+      cause?: ProviderSwitchCause;
     }
   | CompactionTimelineItem
   | PluginTimelineItem

@@ -1031,6 +1031,8 @@ export interface NotificationItem {
   timestamp: Date;
   level: NotificationLevel;
   message: string;
+  /** Present on a line the daemon wrote for a known reason; the app words it. */
+  cause?: ProviderSwitchCause;
 }
 
 export interface CompactionItem {
@@ -2034,6 +2036,7 @@ function reduceTimelineEvent(
         timestamp,
         level: item.level,
         message: item.message,
+        ...(item.cause ? { cause: item.cause } : {}),
       };
       return appendNotification(state, notification);
     }

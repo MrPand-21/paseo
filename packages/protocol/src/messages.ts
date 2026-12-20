@@ -1018,6 +1018,8 @@ export const AgentTimelineItemPayloadSchema: z.ZodType<AgentTimelineItem, unknow
     type: z.literal("notification"),
     level: z.enum(["info", "warning", "error"]),
     message: z.string(),
+    // Plaion fork: lets the app word a line the daemon wrote, e.g. a wait for a usage reset.
+    cause: ProviderSwitchCauseSchema.optional(),
   }),
   z.object({
     type: z.literal("compaction"),

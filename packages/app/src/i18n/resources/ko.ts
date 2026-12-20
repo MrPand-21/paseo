@@ -570,6 +570,7 @@ export const ko: TranslationResources = {
       limitWeeklyModel: "모델 주간 한도",
       limitUsage: "사용량 한도",
       limitResets: "{{limit}}, {{time}}에 초기화",
+      waitingForReset: "{{account}}의 사용량 초기화({{time}})를 기다리는 중",
     },
     compaction: {
       loading: "압축하는 중...",

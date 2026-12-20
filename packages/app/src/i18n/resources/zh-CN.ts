@@ -569,6 +569,7 @@ export const zhCN: TranslationResources = {
       limitWeeklyModel: "模型每周限额",
       limitUsage: "用量限额",
       limitResets: "{{limit}}，{{time}} 重置",
+      waitingForReset: "正在等待 {{account}} 的用量于 {{time}} 重置",
     },
     compaction: {
       loading: "正在压缩...",

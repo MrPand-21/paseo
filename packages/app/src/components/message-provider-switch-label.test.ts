@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { i18n } from "@/i18n/i18next";
 import { formatMessageTimestamp } from "@/utils/time";
-import { getProviderSwitchLabel } from "./message-provider-switch-label";
+import { getNotificationMessage, getProviderSwitchLabel } from "./message-provider-switch-label";
 
 const NOW = new Date(2026, 11, 19, 18, 0);
 const RESETS = new Date(2026, 11, 19, 21, 20);
@@ -40,6 +40,37 @@ describe("getProviderSwitchLabel", () => {
     try {
       expect(getProviderSwitchLabel({ from: "A", to: "B", cause: { kind: "usage_limit" } })).toBe(
         "Compte changé : A → B (limite d’utilisation)",
+      );
+    } finally {
+      await i18n.changeLanguage("en");
+    }
+  });
+});
+
+describe("getNotificationMessage", () => {
+  const message = "Waiting for usage reset at 21:20 on Profile 2";
+  const cause = { kind: "usage_wait", resetsAt: RESETS.toISOString(), account: "Profile 2" };
+
+  it("words a wait for a usage reset in the app, with the reset in the viewer's time", () => {
+    const time = formatMessageTimestamp(RESETS, NOW);
+    expect(getNotificationMessage({ message, cause, now: NOW })).toBe(
+      `Waiting for usage reset at ${time} on Profile 2`,
+    );
+  });
+
+  it("keeps the daemon's line when it gives no cause, an unknown one, or a broken time", () => {
+    expect(getNotificationMessage({ message })).toBe(message);
+    expect(getNotificationMessage({ message, cause: { kind: "later" } })).toBe(message);
+    expect(getNotificationMessage({ message, cause: { ...cause, resetsAt: "soon" } })).toBe(
+      message,
+    );
+  });
+
+  it("renders in the active app language", async () => {
+    await i18n.changeLanguage("es");
+    try {
+      expect(getNotificationMessage({ message, cause, now: NOW })).toMatch(
+        /^Esperando el restablecimiento de uso a las .+ en Profile 2$/,
       );
     } finally {
       await i18n.changeLanguage("en");

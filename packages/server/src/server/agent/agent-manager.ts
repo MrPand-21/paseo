@@ -6823,9 +6823,12 @@ export class AgentManager {
       if (agent.pendingTurnClaim === "queued_follow_up") {
         return this.cancelPendingFollowUpClaim(agent, cause);
       }
-      return this.providerSwitchReservations.has(agentId)
-        ? { status: "refused" }
-        : { status: "not_running" };
+      if (this.providerSwitchReservations.has(agentId)) return { status: "refused" };
+      // Plaion fork: Stop ends the wait of a turn a daemon policy took over and parked.
+      if (cause === "stop" && agent.pendingTurnClaim === "takeover") {
+        return this.cancelPendingFollowUpClaim(agent, cause);
+      }
+      return { status: "not_running" };
     }
     if (cause === "stop") {
       for (const listener of this.stopListeners) listener(agentId);

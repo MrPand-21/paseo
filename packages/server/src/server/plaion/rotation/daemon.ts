@@ -1,5 +1,6 @@
 import type { Logger } from "pino";
 import type { AgentManager } from "../../agent/agent-manager.js";
+import type { AgentStorage } from "../../agent/agent-storage.js";
 import type { ProviderSnapshotManager } from "../../agent/provider-snapshot-manager.js";
 import {
   MOCK_LOAD_TEST_PROVIDER_ID,
@@ -16,6 +17,7 @@ const USAGE_WAIT_MS = 8000;
 
 export interface DaemonProviderRotation {
   agentManager: AgentManager;
+  agentStorage: AgentStorage;
   logger: Logger;
   paseoHome: string;
   providerSnapshotManager: ProviderSnapshotManager;
@@ -39,6 +41,7 @@ export function wireDaemonProviderRotation(daemon: DaemonProviderRotation): Daem
 
   const { rotator, dispose } = wireProviderRotation({
     agentManager: daemon.agentManager,
+    agentStorage: daemon.agentStorage,
     logger,
     paseoHome: daemon.paseoHome,
     settings: async () =>
@@ -79,6 +82,9 @@ export function wireDaemonProviderRotation(daemon: DaemonProviderRotation): Daem
       });
       return reports.map(readingFromReports);
     },
+  });
+  rotator.restore().catch((err: unknown) => {
+    logger.warn({ err }, "Could not restore saved rotation waits");
   });
   return {
     stop: dispose,

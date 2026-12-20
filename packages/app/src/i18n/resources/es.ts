@@ -575,6 +575,7 @@ export const es: TranslationResources = {
       limitWeeklyModel: "límite semanal del modelo",
       limitUsage: "límite de uso",
       limitResets: "{{limit}}, se restablece {{time}}",
+      waitingForReset: "Esperando el restablecimiento de uso a las {{time}} en {{account}}",
     },
     compaction: {
       loading: "Compactando...",

@@ -568,6 +568,7 @@ export const en = {
       limitWeeklyModel: "weekly model limit",
       limitUsage: "usage limit",
       limitResets: "{{limit}}, resets {{time}}",
+      waitingForReset: "Waiting for usage reset at {{time}} on {{account}}",
     },
     compaction: {
       loading: "Compacting...",

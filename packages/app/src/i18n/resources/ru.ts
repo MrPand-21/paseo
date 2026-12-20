@@ -577,6 +577,7 @@ export const ru: TranslationResources = {
       limitWeeklyModel: "недельный лимит модели",
       limitUsage: "лимит использования",
       limitResets: "{{limit}}, сброс {{time}}",
+      waitingForReset: "Ожидание сброса лимита в {{time}} на {{account}}",
     },
     compaction: {
       loading: "Сжатие контекста...",

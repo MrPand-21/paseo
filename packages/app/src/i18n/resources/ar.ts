@@ -577,6 +577,7 @@ export const ar: TranslationResources = {
       limitWeeklyModel: "الحد الأسبوعي للنموذج",
       limitUsage: "حد الاستخدام",
       limitResets: "{{limit}}، يُعاد ضبطه {{time}}",
+      waitingForReset: "في انتظار إعادة تعيين الاستخدام عند {{time}} على {{account}}",
     },
     compaction: {
       loading: "الضغط...",

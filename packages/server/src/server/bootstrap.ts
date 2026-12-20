@@ -1263,6 +1263,7 @@ async function assemblePaseoDaemon({
   // Plaion fork: an agent whose turn fails at a usage limit continues on another account.
   const providerRotation = wireDaemonProviderRotation({
     agentManager,
+    agentStorage,
     logger,
     paseoHome: config.paseoHome,
     providerSnapshotManager,

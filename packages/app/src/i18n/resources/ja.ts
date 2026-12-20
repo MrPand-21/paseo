@@ -575,6 +575,7 @@ export const ja: TranslationResources = {
       limitWeeklyModel: "モデルの週間上限",
       limitUsage: "使用量の上限",
       limitResets: "{{limit}}、{{time}} にリセット",
+      waitingForReset: "{{account}} の使用量リセット（{{time}}）を待機中",
     },
     compaction: {
       loading: "コンテキストを圧縮中...",

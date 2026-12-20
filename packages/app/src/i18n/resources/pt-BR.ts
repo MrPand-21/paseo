@@ -574,6 +574,7 @@ export const ptBR: TranslationResources = {
       limitWeeklyModel: "limite semanal do modelo",
       limitUsage: "limite de uso",
       limitResets: "{{limit}}, reinicia {{time}}",
+      waitingForReset: "Aguardando a redefinição de uso às {{time}} em {{account}}",
     },
     compaction: {
       loading: "Compactando...",
