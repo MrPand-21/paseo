@@ -178,6 +178,7 @@ import {
 import { resolveCreateAgentTitles } from "./create-agent-title.js";
 import type { PaseoToolCatalogFactory } from "./tools/types.js";
 import { isPaseoToolPolicyEnabled } from "./paseo-tool-policy.js";
+import { isPushGuarded, pushGate } from "../plaion/push-guard.js";
 import {
   ProviderSubagentStore,
   type ProviderSubagentDescriptor,
@@ -10071,7 +10072,37 @@ export class AgentManager {
       toolSupport,
     });
     await this.attachProjectResourceApproval(launchContext, cwd, opening);
+    if (purpose === "interactive") {
+      await this.attachShellGate(launchContext, client, clientCapabilities, opening?.labels);
+    }
     return { launchContext, paseoToolsDelivery: toolSupport.delivery };
+  }
+
+  /** Plaion fork: an agent started from WhatsApp, or by such an agent, asks before it pushes. */
+  private async attachShellGate(
+    context: AgentLaunchContext,
+    client: AgentClient,
+    capabilities: AgentCapabilityFlags,
+    labels: Record<string, string> | undefined,
+  ): Promise<void> {
+    if (!(await this.isPushGuarded(labels))) return;
+    if (capabilities.supportsShellGate !== true) {
+      throw new Error(
+        `An agent started from WhatsApp cannot run on ${client.provider}: it cannot be made to ask before it pushes`,
+      );
+    }
+    context.shellGate = pushGate;
+  }
+
+  private async isPushGuarded(labels: Record<string, string> | undefined): Promise<boolean> {
+    let current = labels;
+    for (let depth = 0; current && depth < 16; depth += 1) {
+      if (isPushGuarded(current)) return true;
+      const parentId = getParentAgentIdFromLabels(current);
+      if (!parentId) return false;
+      current = this.agents.get(parentId)?.labels ?? (await this.registry?.get(parentId))?.labels;
+    }
+    return false;
   }
 
   private async attachProjectResourceApproval(

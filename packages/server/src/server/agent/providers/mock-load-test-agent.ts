@@ -76,6 +76,7 @@ const CAPABILITIES: AgentCapabilityFlags = {
   supportsRewindConversation: true,
   supportsRewindFiles: true,
   supportsRewindBoth: true,
+  supportsShellGate: true,
 };
 
 const MODELS: AgentModelDefinition[] = [
@@ -306,6 +307,11 @@ const MAX_HELD_TOOL_CALL_MS = 30 * 60 * 1000;
 
 // A turn whose only activity is one running tool call. Nothing streams while it holds, so a
 // client shows its running indicators over an otherwise idle conversation.
+// A turn that runs one shell command, asking first when the launch's shell gate says so.
+function parseShellCommand(prompt: AgentPromptInput): string | null {
+  return /run the shell command: (.+)/i.exec(promptToText(prompt))?.[1]?.trim() ?? null;
+}
+
 function parseHeldToolCallMs(prompt: AgentPromptInput): number | null {
   const match = /hold a running shell tool call for (\d+)ms/i.exec(promptToText(prompt));
   if (!match) {
@@ -812,7 +818,7 @@ export class MockLoadTestAgentClient implements AgentClient {
 
   async createSession(
     config: AgentSessionConfig,
-    _launchContext?: AgentLaunchContext,
+    launchContext?: AgentLaunchContext,
   ): Promise<AgentSession> {
     const sessionId = randomUUID();
     const history: AgentStreamEvent[] = [];
@@ -822,13 +828,14 @@ export class MockLoadTestAgentClient implements AgentClient {
       sessionId,
       history,
       logger: this.logger,
+      shellGate: launchContext?.shellGate,
     });
   }
 
   async resumeSession(
     handle: AgentPersistenceHandle,
     overrides?: Partial<AgentSessionConfig>,
-    _launchContext?: AgentLaunchContext,
+    launchContext?: AgentLaunchContext,
   ): Promise<AgentSession> {
     const metadata = (handle.metadata ?? {}) as Partial<AgentSessionConfig>;
     let history = this.sessionHistories.get(handle.sessionId);
@@ -846,6 +853,7 @@ export class MockLoadTestAgentClient implements AgentClient {
       sessionId: handle.sessionId,
       history,
       logger: this.logger,
+      shellGate: launchContext?.shellGate,
     });
   }
 
@@ -897,6 +905,7 @@ export class MockLoadTestAgentSession implements AgentSession {
   private readonly history: AgentStreamEvent[];
   private readonly logger?: Logger;
   private activeTurn: ActiveTurn | null = null;
+  private readonly shellGate?: AgentLaunchContext["shellGate"];
 
   private modeId: string | null;
   private modelId: string | null;
@@ -913,8 +922,10 @@ export class MockLoadTestAgentSession implements AgentSession {
     sessionId: string;
     history?: AgentStreamEvent[];
     logger?: Logger;
+    shellGate?: AgentLaunchContext["shellGate"];
   }) {
     this.id = options.sessionId;
+    this.shellGate = options.shellGate;
     this.history = options.history ?? [];
     this.logger = options.logger;
     this.modeId = options.config.modeId ?? MOCK_LOAD_TEST_MODE_ID;
@@ -1018,8 +1029,11 @@ export class MockLoadTestAgentSession implements AgentSession {
     const steeringReplayShape = parseSteeringReplayShape(prompt);
     const heldToolCallMs = parseHeldToolCallMs(prompt);
     const backgroundShellMs = parseBackgroundShellMs(prompt);
+    const shellCommand = parseShellCommand(prompt);
     const scheduleTurn = () => {
-      if (shouldEmitUsageLimitFailure(prompt)) {
+      if (shellCommand !== null) {
+        this.scheduleShellCommandTurn(turn, shellCommand);
+      } else if (shouldEmitUsageLimitFailure(prompt)) {
         this.scheduleUsageLimitFailedTurn(turn);
       } else if (shouldEmitTurnFailure(prompt)) {
         this.scheduleFailedTurn(turn);
@@ -1200,6 +1214,11 @@ export class MockLoadTestAgentSession implements AgentSession {
       turnId: turn.turnId,
     });
     if (this.activeTurn !== turn) return;
+    if (request.detail?.type === "shell") {
+      if (response.behavior === "allow") this.emitShellCommand(turn, request.detail.command);
+      this.finishTurnWithText(turn, response.behavior === "allow" ? "Ran it." : "Did not run it.");
+      return undefined;
+    }
     let text = "Synthetic tool permission resolved";
     if (request.kind === "plan") text = "Synthetic plan approval resolved";
     if (request.kind === "question") text = "Synthetic questions resolved";
@@ -1439,6 +1458,42 @@ export class MockLoadTestAgentSession implements AgentSession {
         this.finishTurnWithText(turn, "Foreground command completed after steering.");
       }, 5_000);
       turn.timer.unref?.();
+    }, 0);
+    turn.timer.unref?.();
+  }
+
+  private emitShellCommand(turn: ActiveTurn, command: string): void {
+    this.emitTimeline(
+      turn.turnId,
+      createToolCall({
+        callId: `${turn.turnId}:shell`,
+        name: "Bash",
+        status: "completed",
+        detail: { type: "shell", command, exitCode: 0 },
+      }),
+    );
+  }
+
+  private scheduleShellCommandTurn(turn: ActiveTurn, command: string): void {
+    const reason = this.shellGate?.(command) ?? null;
+    if (reason) {
+      this.schedulePermission(turn, {
+        id: `mock-shell-${turn.turnId}`,
+        provider: this.provider,
+        name: "Bash",
+        kind: "tool",
+        description: reason,
+        input: { command },
+        detail: { type: "shell", command },
+      });
+      return;
+    }
+    turn.timer = setTimeout(() => {
+      if (this.activeTurn !== turn) return;
+      this.clearTurnTimer(turn);
+      this.emitTurnStarted(turn);
+      this.emitShellCommand(turn, command);
+      this.finishTurnWithText(turn, "Ran it.");
     }, 0);
     turn.timer.unref?.();
   }

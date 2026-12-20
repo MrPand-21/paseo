@@ -1285,6 +1285,16 @@ async function assemblePaseoDaemon({
       createAgent: (input) => createAgent(input),
       pickAccount: providerRotation.pickStartAccount,
       accountLabel: providerRotation.labelOf,
+      projectRegistry,
+      workspaceRegistry,
+      providerInfo: (provider) => {
+        const definition =
+          providerSnapshotManager.getAgentManagerProviderState().providerDefinitions[provider];
+        return {
+          base: definition?.derivedFromProviderId ?? provider,
+          defaultModeId: providerSnapshotManager.getDefaultModeId(provider),
+        };
+      },
       logger,
     }),
   );
