@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { claudeShellGateMatcher } from "./push-guard-claude.js";
-import { guardedStartMode, isPushGuarded, outwardAction, pushGate } from "./push-guard.js";
+import { isPushGuarded, outwardAction, pushGate } from "./push-guard.js";
 
 describe("outwardAction", () => {
   it.each([
@@ -57,18 +57,11 @@ describe("the push guard", () => {
     expect(isPushGuarded({ surface: "workspace" })).toBe(false);
     expect(isPushGuarded(undefined)).toBe(false);
   });
-
-  it("starts a Claude agent in a mode where the question reaches the owner", () => {
-    expect(guardedStartMode("claude", "auto")).toBe("acceptEdits");
-    expect(guardedStartMode("claude", "bypassPermissions")).toBe("bypassPermissions");
-    expect(guardedStartMode("claude", undefined)).toBeUndefined();
-    expect(guardedStartMode("codex", "auto")).toBe("auto");
-  });
 });
 
 describe("the Claude hook", () => {
-  async function decide(mode: string, toolInput: unknown) {
-    const [hook] = claudeShellGateMatcher(pushGate, () => mode).hooks;
+  async function decide(toolInput: unknown) {
+    const [hook] = claudeShellGateMatcher(pushGate).hooks;
     const output = await hook!(
       { hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: toolInput } as never,
       "tool-1",
@@ -78,18 +71,12 @@ describe("the Claude hook", () => {
       ?.permissionDecision;
   }
 
-  it("asks for a push in every mode that can ask, Bypass included", async () => {
-    for (const mode of ["default", "acceptEdits", "plan", "bypassPermissions"]) {
-      expect(await decide(mode, { command: "git push" })).toBe("ask");
-    }
-  });
-
-  it("refuses a push in auto mode, where the question might not reach the owner", async () => {
-    expect(await decide("auto", { command: "git push" })).toBe("deny");
+  it("asks for a push", async () => {
+    expect(await decide({ command: "git push" })).toBe("ask");
   });
 
   it("leaves other commands and other tools alone", async () => {
-    expect(await decide("bypassPermissions", { command: "npm test" })).toBeUndefined();
-    expect(await decide("bypassPermissions", { file_path: "a.ts" })).toBeUndefined();
+    expect(await decide({ command: "npm test" })).toBeUndefined();
+    expect(await decide({ file_path: "a.ts" })).toBeUndefined();
   });
 });

@@ -6713,7 +6713,7 @@ class ClaudeAgentSession implements AgentSession {
   private buildHooks(): NonNullable<ClaudeOptions["hooks"]> {
     const hooks = this.buildSubagentEffortHooks();
     if (this.shellGate) {
-      const gate = claudeShellGateMatcher(this.shellGate, () => this.currentMode);
+      const gate = claudeShellGateMatcher(this.shellGate);
       hooks.PreToolUse = [...(hooks.PreToolUse ?? []), gate];
     }
     return { ...hooks, Stop: [{ hooks: [this.observeStopHook] }] };

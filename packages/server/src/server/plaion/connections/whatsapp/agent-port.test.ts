@@ -71,8 +71,7 @@ describe("the agent port", () => {
       expect.objectContaining({
         provider: "claude-2",
         cwd: "/code/ivy",
-        // The host default is auto, where a push question might not reach the owner.
-        mode: "acceptEdits",
+        mode: "auto",
         labels: { "plaion.source": "whatsapp" },
         initialPrompt: `fix the login\n\n${REPORT_INSTRUCTION}`,
       }),

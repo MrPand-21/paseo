@@ -9,7 +9,6 @@ import {
 } from "../../../agent/create-agent/create.js";
 import type { ProjectRegistry, WorkspaceRegistry } from "../../../workspace-registry.js";
 import {
-  guardedStartMode,
   isPushGuarded,
   outwardAction,
   shellCommandOf,
@@ -100,7 +99,7 @@ export function createAgentPort(deps: AgentPortDeps): AgentPort {
       const place = await resolveStartPlace(deps, target);
       const provider = await deps.pickAccount(place.provider, place.model);
       const info = deps.providerInfo(provider);
-      const mode = guardedStartMode(info.base, place.mode ?? info.defaultModeId ?? undefined);
+      const mode = place.mode ?? info.defaultModeId ?? undefined;
       const flat = prompt.replace(/\s+/g, " ").trim();
       const title = flat.length > TITLE_LIMIT ? `${flat.slice(0, TITLE_LIMIT)}…` : flat;
       const created = await deps.createAgent({

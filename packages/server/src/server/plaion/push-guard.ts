@@ -221,21 +221,3 @@ export function shellCommandOf(request: {
   const command = request.input?.["command"];
   return typeof command === "string" ? command : null;
 }
-
-// Claude Code sends a hook's ask to a person in these modes. In `auto` that is not verified, so a
-// gated command is refused there, and a guarded agent starts in the fallback mode instead.
-const UNGATED_MODES: Record<string, { modes: readonly string[]; fallback: string }> = {
-  claude: { modes: ["auto"], fallback: "acceptEdits" },
-};
-
-export function canAskInMode(baseProvider: string, modeId: string | null | undefined): boolean {
-  return !UNGATED_MODES[baseProvider]?.modes.includes(modeId ?? "");
-}
-
-/** The mode a guarded agent starts in, given the one it would otherwise use. */
-export function guardedStartMode(
-  baseProvider: string,
-  modeId: string | undefined,
-): string | undefined {
-  return canAskInMode(baseProvider, modeId) ? modeId : UNGATED_MODES[baseProvider]?.fallback;
-}
