@@ -13,7 +13,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import type { HighlightStyle } from "@getpaseo/highlight/themes";
-import type { HighlightEngine } from "@/utils/highlight-cache";
+import { createCodeMirrorHighlightStyle } from "./highlight-style";
 import { indentGuides } from "./indent-guides.web";
 
 export interface EditorVisualTheme {
@@ -47,11 +47,7 @@ export function editorBaseExtensions(onSave: () => void) {
   ];
 }
 
-export function editorTheme(theme: EditorVisualTheme, highlightEngine: HighlightEngine | null) {
-  let highlightStyle = defaultHighlightStyle;
-  if (highlightEngine) {
-    highlightStyle = highlightEngine.createCodeMirrorHighlightStyle(theme.syntax);
-  }
+export function editorTheme(theme: EditorVisualTheme) {
   return [
     EditorView.theme(
       {
@@ -98,6 +94,6 @@ export function editorTheme(theme: EditorVisualTheme, highlightEngine: Highlight
       { dark: theme.colorScheme === "dark" },
     ),
     indentGuides(theme.border),
-    syntaxHighlighting(highlightStyle),
+    syntaxHighlighting(createCodeMirrorHighlightStyle(theme.syntax)),
   ];
 }

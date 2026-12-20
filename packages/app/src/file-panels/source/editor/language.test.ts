@@ -1,7 +1,72 @@
 import { EditorState, type Transaction } from "@codemirror/state";
 import { toggleComment } from "@codemirror/commands";
-import { getLanguageForFile } from "@getpaseo/highlight";
+import { isLanguageSupported } from "@getpaseo/highlight";
+import { getEditorExtensions, getLanguageForFile } from "./language";
 import { expect, test } from "vitest";
+
+// Names that are more than a lowercase extension.
+const SPECIAL_FILES = "R JS Py"
+  .split(" ")
+  .map((extension) => `src/file.${extension}`)
+  .concat(
+    ["Dockerfile", "docker/DOCKERFILE", "C:\\docker\\Dockerfile", "CMakeLists.txt"],
+    ["Gemfile", "Rakefile", "Guardfile", "Capfile", "Podfile", "Vagrantfile"],
+    ["Brewfile", "Berksfile", "Thorfile", "Fastfile", "Appfile", "Dangerfile"],
+  );
+
+const EDITED_EXTENSIONS = [
+  ..."js jsx ts tsx mjs cjs c cc cpp cxx h hpp hxx m mm json css scss html htm".split(" "),
+  ..."svelte astro vue xml java py go php yaml yml rs sh bash zsh swift dart".split(" "),
+  ..."diff patch rb rbw rake gemspec ru jbuilder podspec thor kt kts scala sc".split(" "),
+  ..."toml sql lua proto ps1 psm1 psd1 groovy gradle cmake properties ini conf".split(" "),
+  ..."r pl pm tex sty cls cs nix tf tfvars hcl ex exs md mdx".split(" "),
+];
+
+test.each([...EDITED_EXTENSIONS.map((extension) => `src/file.${extension}`), ...SPECIAL_FILES])(
+  "edits %s",
+  (filename) => {
+    expect(getLanguageForFile(filename)).not.toBeNull();
+  },
+);
+
+// The diff and read-only views highlight with `@getpaseo/highlight`, so it must cover whatever the
+// editor opens.
+// Plain text has no grammar outside the editor.
+const PLAIN_TEXT_EXTENSIONS = new Set(["txt", "text"]);
+
+test.each([
+  ...getEditorExtensions()
+    .filter((extension) => !PLAIN_TEXT_EXTENSIONS.has(extension))
+    .map((extension) => `a.${extension}`),
+  ...SPECIAL_FILES,
+  ".env.local",
+  ".envrc",
+])("highlights %s outside the editor too", (filename) => {
+  expect(isLanguageSupported(filename)).toBe(true);
+});
+
+test.each(["test.xyz", "Gemfile.lock", "notes.constructor", "notes.__proto__"])(
+  "has no language for %s",
+  (filename) => {
+    expect(getLanguageForFile(filename)).toBeNull();
+  },
+);
+
+test.each(["test.txt", "noext", "bin/bash", "gemfile", "cmakelists.txt"])(
+  "reads %s as plain text",
+  (filename) => {
+    expect(getLanguageForFile(filename)).toBe(getLanguageForFile("notes.text"));
+  },
+);
+
+test.each([
+  ["a.yaml", "b.yml"],
+  ["Gemfile", "app.rb"],
+  ["CMakeLists.txt", "toolchain.cmake"],
+  ["main.tf", "terragrunt.hcl"],
+])("builds one language for %s and %s", (filename, sameAs) => {
+  expect(getLanguageForFile(filename)).toBe(getLanguageForFile(sameAs));
+});
 
 test.each([
   ["source.ts", "const value = 1;", "// const value = 1;"],

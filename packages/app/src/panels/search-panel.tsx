@@ -5,7 +5,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import invariant from "tiny-invariant";
 import { ExplorerSearchPane } from "@/components/explorer-search/explorer-search-pane";
-import { usePaneContext } from "@/panels/pane-context";
+import { usePaneContext, usePaneTarget } from "@/panels/pane-context";
 import { definePanel, type PanelPresentation } from "@/panels/panel-registry";
 import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
 
@@ -19,13 +19,14 @@ const searchPanelPresentation = {
 
 function SearchPanel() {
   const { t } = useTranslation();
-  const { workspace, target, openPreferredTarget } = usePaneContext();
+  const { workspace, commands } = usePaneContext();
+  const target = usePaneTarget();
   const workspaceRoot = useWorkspaceDirectory(workspace.serverId, workspace.workspaceId);
   invariant(target.kind === "search", "SearchPanel requires search target");
   const onOpenMatch = useCallback(
     (path: string, line: number) =>
-      openPreferredTarget({ kind: "file", path, lineStart: line }, "explorerFiles"),
-    [openPreferredTarget],
+      commands.openPreferredTarget({ kind: "file", path, lineStart: line }, "explorerFiles"),
+    [commands],
   );
   if (!workspaceRoot) {
     return (

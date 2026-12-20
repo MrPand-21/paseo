@@ -895,8 +895,7 @@ export function normalizeRelativePath({
   targetPath: string;
 }): string {
   const normalizedRoot = expandUserPath(root);
-  const normalizedTarget = expandUserPath(targetPath);
-  const relative = path.relative(normalizedRoot, normalizedTarget);
+  const relative = path.relative(normalizedRoot, targetPath);
   return relative === "" ? "." : relative.split(path.sep).join("/");
 }
 

@@ -5,7 +5,9 @@ import type {
   AgentOptionControlSchema,
   AgentOptionSelectControlSchema,
   AgentOptionToggleControlSchema,
+  UserMessageAuthorSchema,
 } from "./messages.js";
+import type { ProviderInstanceSettingsSnapshot } from "./provider-config.js";
 import type { z } from "zod";
 import type { ProviderSwitchCause } from "./plaion/rotation.js";
 
@@ -134,10 +136,12 @@ export function normalizeAgentModelCatalog(models: AgentModelDefinition[]): Agen
 }
 
 export interface ProviderSnapshotEntry {
+  authentication?: { sourceId: string; credentialType?: string };
   provider: AgentProvider;
   status: ProviderStatus;
   enabled: boolean;
   source?: "builtin" | "custom";
+  extends?: string;
   error?: string;
   models?: AgentModelDefinition[];
   modes?: AgentMode[];
@@ -152,6 +156,8 @@ export interface ProviderSnapshotEntry {
   launchWrap?: boolean;
   /** User-picked model IDs, in display order. Pickers show these first and fold the rest. */
   shownModels?: string[];
+  /** Absent when the provider declares no instance settings. */
+  instanceSettings?: ProviderInstanceSettingsSnapshot;
 }
 
 export interface AgentFeatureToggle {
@@ -455,6 +461,8 @@ export interface UploadedImage {
   path: string;
 }
 
+export type UserMessageAuthor = z.infer<typeof UserMessageAuthorSchema>;
+
 export type AgentTimelineItem =
   | {
       type: "user_message";
@@ -462,6 +470,7 @@ export type AgentTimelineItem =
       messageId?: string;
       clientMessageId?: string;
       images?: UploadedImage[];
+      author?: UserMessageAuthor;
     }
   | { type: "assistant_message"; text: string; messageId?: string }
   | { type: "reasoning"; text: string }

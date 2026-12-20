@@ -1,6 +1,7 @@
-import type { UploadedImage } from "@getpaseo/protocol/agent-types";
+import type { UploadedImage, UserMessageAuthor } from "@getpaseo/protocol/agent-types";
 import type { QueuedProviderSwitch } from "@getpaseo/protocol/messages";
 import type { Logger } from "pino";
+import type { DaemonCaller } from "../authorization/index.js";
 import {
   AgentAlreadyOnProviderError,
   AgentProviderSwitchStartError,
@@ -25,6 +26,10 @@ export interface ProviderSwitchTurn {
   providerSwitch: QueuedProviderSwitch;
   prompt: AgentPromptInput;
   uploadedImages?: readonly UploadedImage[];
+  /** The account behind the prompt, keyed by its message id. */
+  authorsByMessageId?: ReadonlyMap<string, UserMessageAuthor>;
+  /** Initiating caller context for target open and turn-1 hooks. */
+  caller?: DaemonCaller;
   messageId: string;
   /** Why the daemon switches by itself; shown on the timeline marker. */
   cause?: SwitchAgentProviderInput["cause"];
@@ -55,6 +60,7 @@ export async function startProviderSwitchTurn(
     messageId,
     cause: turn.cause,
     interruptRunning: turn.interruptRunning,
+    caller: turn.caller,
     admitFirstTurn: async (result, switchReservationToken) => {
       try {
         await turn.beforeDispatch?.();
@@ -63,6 +69,8 @@ export async function startProviderSwitchTurn(
           skipPluginReload: true,
           switchReservationToken,
           admit: turn.admit,
+          caller: turn.caller,
+          ...(turn.authorsByMessageId?.size ? { authorsByMessageId: turn.authorsByMessageId } : {}),
           runOptions: {
             clientMessageId: messageId,
             ...(turn.uploadedImages?.length ? { uploadedImages: turn.uploadedImages } : {}),
@@ -87,6 +95,8 @@ type QueuedSwitchDispatch = Pick<
   | "agentId"
   | "prompt"
   | "uploadedImages"
+  | "authorsByMessageId"
+  | "caller"
   | "activeTurnBehavior"
   | "clearPendingPermissions"
   | "unarchive"
@@ -116,6 +126,8 @@ export async function runQueuedProviderSwitch(
       providerSwitch,
       prompt: queued.prompt,
       uploadedImages: queued.uploadedImages,
+      authorsByMessageId: queued.authorsByMessageId,
+      caller: queued.caller,
       messageId,
       interruptRunning: !queued.idleOnly,
       admit: queued.admit,
