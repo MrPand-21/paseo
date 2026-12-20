@@ -232,9 +232,13 @@ import {
   PlaionCommitRecapResponseSchema,
 } from "./plaion/ai.js";
 import {
+  PlaionConnectionsActivityRequestSchema,
+  PlaionConnectionsActivityResponseSchema,
   PlaionConnectionsFeatureFlags,
   PlaionConnectionsListRequestSchema,
   PlaionConnectionsListResponseSchema,
+  PlaionConnectionsSendRequestSchema,
+  PlaionConnectionsSendResponseSchema,
   PlaionConnectionsUpdateRequestSchema,
   PlaionConnectionsUpdateResponseSchema,
 } from "./plaion/connections.js";
@@ -4520,6 +4524,8 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   PlaionConnectionsUpdateRequestSchema,
   PlaionRotationGetRequestSchema,
   PlaionRotationSetRequestSchema,
+  PlaionConnectionsActivityRequestSchema,
+  PlaionConnectionsSendRequestSchema,
   PlaionSearchRequestSchema,
   ClearAgentAttentionMessageSchema,
   ClientHeartbeatMessageSchema,
@@ -9136,6 +9142,8 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   PlaionConnectionsUpdateResponseSchema,
   PlaionRotationGetResponseSchema,
   PlaionRotationSetResponseSchema,
+  PlaionConnectionsActivityResponseSchema,
+  PlaionConnectionsSendResponseSchema,
   PlaionSearchResponseSchema,
   ListProviderModelsResponseMessageSchema,
   ListProviderModesResponseMessageSchema,

@@ -3,20 +3,15 @@ import { Image, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
 import type { PlaionConnection } from "@getpaseo/protocol/plaion/connections";
-import { SettingsCard, SettingsRow } from "@/components/settings";
+import { SettingsCard, SettingsDetailRow, SettingsRow } from "@/components/settings";
 import { Alert as InlineAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FormTextInput } from "@/components/ui/form-field";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { connectionsModelFor, useConnections } from "./host";
-import {
-  connectionRowView,
-  formatAllowedNumbers,
-  parseAllowedNumbers,
-  type ConnectionUpdate,
-  type ConnectionsModel,
-} from "./model";
+import { settingsStyles } from "@/styles/settings";
+import { AllowedNumbers, ConnectionDetailSheet } from "./detail-sheet";
+import { connectionsModelFor, useConnectionUpdate, useConnections } from "./host";
+import { connectionRowView, type ConnectionsModel } from "./model";
 
 /** Settings → Connections for one host. */
 export function ConnectionsSettings({
@@ -59,29 +54,28 @@ export function ConnectionsSettings({
   return (
     <SettingsCard testID="connections-list">
       {state.connections.value.map((connection) => (
-        <ConnectionRow key={connection.id} connection={connection} update={model.update} />
+        <ConnectionRow key={connection.id} connection={connection} model={model} />
       ))}
     </SettingsCard>
   );
 }
 
-type Update = (input: ConnectionUpdate) => Promise<string | null>;
-
-function ConnectionRow({ connection, update }: { connection: PlaionConnection; update: Update }) {
+function ConnectionRow({
+  connection,
+  model,
+}: {
+  connection: PlaionConnection;
+  model: ConnectionsModel;
+}) {
   const { t } = useTranslation();
   const view = connectionRowView(connection);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const { id, status } = connection;
-
-  const run = useCallback(
-    async (input: Omit<ConnectionUpdate, "connectionId">) => {
-      setBusy(true);
-      setError(await update({ connectionId: id, ...input }));
-      setBusy(false);
-    },
-    [id, update],
-  );
+  const { run, busy, error } = useConnectionUpdate(id, model.update);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const openDetail = useCallback(() => setDetailOpen(true), []);
+  const closeDetail = useCallback(() => setDetailOpen(false), []);
+  // A host from before the detail view reports no stats; its one setting stays on the row.
+  const hasDetail = status === "linked" && connection.stats !== undefined;
   const qrSource = useMemo(() => ({ uri: connection.qr ?? "" }), [connection.qr]);
   const link = useCallback(() => run({ action: "link" }), [run]);
   const unlink = useCallback(() => run({ action: "unlink" }), [run]);
@@ -140,9 +134,24 @@ function ConnectionRow({ connection, update }: { connection: PlaionConnection; u
           <Text style={styles.hint}>{t("connections.whatsapp.scanHint")}</Text>
         </View>
       ) : null}
-      {status === "linked" ? (
+      {hasDetail ? (
+        <View style={settingsStyles.rowBorder}>
+          <SettingsDetailRow
+            label={t("connections.detail.open")}
+            onPress={openDetail}
+            testID={`connection-${id}-open-detail`}
+          />
+        </View>
+      ) : null}
+      {status === "linked" && !hasDetail ? (
         <AllowedNumbers connection={connection} run={run} busy={busy} />
       ) : null}
+      <ConnectionDetailSheet
+        connection={connection}
+        model={model}
+        visible={detailOpen && hasDetail}
+        onClose={closeDetail}
+      />
       {error ? (
         <View style={styles.detail}>
           <InlineAlert
@@ -152,54 +161,6 @@ function ConnectionRow({ connection, update }: { connection: PlaionConnection; u
           />
         </View>
       ) : null}
-    </View>
-  );
-}
-
-function AllowedNumbers({
-  connection,
-  run,
-  busy,
-}: {
-  connection: PlaionConnection;
-  run: (input: Omit<ConnectionUpdate, "connectionId">) => Promise<void>;
-  busy: boolean;
-}) {
-  const { t } = useTranslation();
-  const saved = formatAllowedNumbers(connection.allowed);
-  const [text, setText] = useState(saved);
-  const save = useCallback(
-    () => run({ action: "set_allowed", allowed: parseAllowedNumbers(text) }),
-    [run, text],
-  );
-  return (
-    <View style={styles.detail}>
-      <Field
-        label={t("connections.whatsapp.allowedLabel")}
-        hint={t("connections.whatsapp.allowedHint")}
-      >
-        <FormTextInput
-          initialValue={saved}
-          onChangeText={setText}
-          placeholder={t("connections.whatsapp.allowedPlaceholder")}
-          accessibilityLabel={t("connections.whatsapp.allowedLabel")}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="phone-pad"
-          testID={`connection-${connection.id}-allowed`}
-        />
-      </Field>
-      <View style={styles.actions}>
-        <Button
-          variant="outline"
-          onPress={save}
-          loading={busy}
-          disabled={busy || text.trim() === saved}
-          testID={`connection-${connection.id}-allowed-save`}
-        >
-          {t("connections.actions.save")}
-        </Button>
-      </View>
     </View>
   );
 }
@@ -231,9 +192,5 @@ const styles = StyleSheet.create((theme) => ({
   hint: {
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
-  },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
   },
 }));

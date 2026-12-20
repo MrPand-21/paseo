@@ -171,9 +171,16 @@ interface ChatState {
   pending: { agentId: string; requestId: string } | null;
 }
 
+/** What a reply is, when it is more than an answer to a message. */
+export type ReplyKind = "summary_sent" | "question_asked";
+/** What a message from the chat got done. */
+export type ChatDeed = "question_answered" | "agent_started";
+
 export interface WhatsAppChatOptions {
   updatesMinutes?: number;
   onUpdatesChange?: (minutes: number) => void;
+  /** Hears what a message got done, for the bridge's activity record. */
+  onDeed?: (deed: ChatDeed, agentTitle: string) => void;
   now?: () => number;
 }
 
@@ -186,7 +193,7 @@ export class WhatsAppChat {
 
   constructor(
     private readonly agents: AgentPort,
-    private readonly reply: (chat: string, text: string) => Promise<void>,
+    private readonly reply: (chat: string, text: string, kind?: ReplyKind) => Promise<void>,
     private readonly options: WhatsAppChatOptions = {},
   ) {
     this.updatesMinutes = options.updatesMinutes ?? DEFAULT_UPDATES_MINUTES;
@@ -200,6 +207,14 @@ export class WhatsAppChat {
 
   setUpdatesMinutes(minutes: number): void {
     this.updatesMinutes = minutes;
+  }
+
+  /** Every chat, with the agent it talks to. */
+  pickedAgents(): { chat: string; agentTitle: string | null }[] {
+    return [...this.chats].map(([chat, state]) => ({
+      chat,
+      agentTitle: state.selected ? this.titleOf(state.selected) : null,
+    }));
   }
 
   async handleMessage(chat: string, text: string): Promise<void> {
@@ -256,6 +271,7 @@ export class WhatsAppChat {
           event.push
             ? `${title} wants to push: ${event.push}. Reply *yes* or *no*.`
             : `${title} asks: ${event.summary}\nReply *yes* or *no*.`,
+          "question_asked",
         );
       }
     }
@@ -268,7 +284,7 @@ export class WhatsAppChat {
     const text = ["Updates", ...this.digest.values()].join("\n");
     this.digest.clear();
     this.lastDigestAt = this.now();
-    for (const chat of this.chats.keys()) await this.reply(chat, text);
+    for (const chat of this.chats.keys()) await this.reply(chat, text, "summary_sent");
   }
 
   private now(): number {
@@ -317,6 +333,7 @@ export class WhatsAppChat {
     state.pending = null;
     try {
       await this.agents.answerPermission(pending.agentId, pending.requestId, allow);
+      this.options.onDeed?.("question_answered", this.titleOf(pending.agentId));
       return allow ? "Allowed." : "Denied.";
     } catch (error) {
       return `Could not answer: ${messageOf(error)}`;
@@ -362,6 +379,7 @@ export class WhatsAppChat {
         place = ` in ${recent.name}`;
       }
       const started = await this.agents.start(target, text);
+      this.options.onDeed?.("agent_started", started.title);
       state.selected = started.id;
       state.pending = null;
       return `Started ${started.title}${place} on ${started.account}. You are now talking to it.`;

@@ -135,6 +135,7 @@ import {
   createAgentPort,
 } from "./plaion/connections/whatsapp/agent-port.js";
 import { WhatsAppBridge } from "./plaion/connections/whatsapp/bridge.js";
+import { startFakeTransport } from "./plaion/connections/whatsapp/fake-transport.js";
 import { startBaileysTransport } from "./plaion/connections/whatsapp/transport.js";
 import { attachAgentStoragePersistence } from "./persistence-hooks.js";
 import { createAgentMcpServer, createPaseoMcpServer } from "./agent/mcp-server.js";
@@ -1275,7 +1276,8 @@ async function assemblePaseoDaemon({
   const whatsappBridge = new WhatsAppBridge({
     dir: path.join(config.paseoHome, "plaion", "whatsapp"),
     logger,
-    startTransport: startBaileysTransport,
+    startTransport:
+      process.env.PLAION_WHATSAPP_FAKE === "1" ? startFakeTransport : startBaileysTransport,
   });
   whatsappBridge.attachAgents(
     createAgentPort({
