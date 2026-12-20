@@ -13,6 +13,7 @@ import { LRUCache } from "lru-cache";
 import stripAnsi from "strip-ansi";
 import { createImportDescriptorScheduler } from "./import-descriptor-scheduler.js";
 import { bypassApprovesAsk } from "./bypass-approval.js";
+import { claudeShellGateMatcher } from "../../../plaion/push-guard-claude.js";
 import {
   type AgentDefinition,
   type CanUseTool,
@@ -488,6 +489,7 @@ const CLAUDE_CAPABILITIES: AgentCapabilityFlags = {
   supportsRewindConversation: true,
   supportsRewindFiles: true,
   supportsRewindBoth: true,
+  supportsShellGate: true,
 };
 
 const DEFAULT_MODES: AgentMode[] = [
@@ -626,6 +628,7 @@ interface ClaudeAgentSessionOptions {
   launchEnv?: Record<string, string>;
   wrap?: AgentLaunchContext["wrap"];
   paseoTools?: PaseoToolCatalog;
+  shellGate?: AgentLaunchContext["shellGate"];
   persistSession?: boolean;
   logger: Logger;
   queryFactory?: ClaudeQueryFactory;
@@ -1962,6 +1965,7 @@ export class ClaudeAgentClient implements AgentClient {
       launchEnv: launchContext?.env,
       wrap: launchContext?.wrap,
       paseoTools: launchContext?.paseoTools,
+      shellGate: launchContext?.shellGate,
       persistSession: options?.persistSession,
       logger: this.logger,
       queryFactory: this.queryFactory,
@@ -1996,6 +2000,7 @@ export class ClaudeAgentClient implements AgentClient {
       launchEnv: launchContext?.env,
       wrap: launchContext?.wrap,
       paseoTools: launchContext?.paseoTools,
+      shellGate: launchContext?.shellGate,
       logger: this.logger,
       queryFactory: this.queryFactory,
       resolveBinary: this.resolveBinary,
@@ -2707,6 +2712,7 @@ class ClaudeAgentSession implements AgentSession {
   private readonly launchEnv?: Record<string, string>;
   private readonly wrap?: AgentLaunchContext["wrap"];
   private readonly paseoTools?: PaseoToolCatalog;
+  private readonly shellGate?: AgentLaunchContext["shellGate"];
   private readonly agentId?: string;
   private readonly defaults?: { agents?: Record<string, AgentDefinition> };
   private readonly runtimeSettings?: ProviderRuntimeSettings;
@@ -2855,6 +2861,7 @@ class ClaudeAgentSession implements AgentSession {
     this.launchEnv = options.launchEnv;
     this.wrap = options.wrap;
     this.paseoTools = options.paseoTools;
+    this.shellGate = options.shellGate;
     this.agentId = options.agentId;
     this.defaults = options.defaults;
     this.runtimeSettings = options.runtimeSettings;
@@ -4680,7 +4687,7 @@ class ClaudeAgentSession implements AgentSession {
       // subagents keep running. Without this declaration an interrupt kills every one of them.
       // Claude stops a helper itself with its TaskStop tool.
       perTaskStopAffordance: true,
-      hooks: { ...this.buildSubagentEffortHooks(), Stop: [{ hooks: [this.observeStopHook] }] },
+      hooks: this.buildHooks(),
       ...(this.persistSession === undefined ? {} : { persistSession: this.persistSession }),
       env: sdkEnv,
     };
@@ -6701,6 +6708,15 @@ class ClaudeAgentSession implements AgentSession {
       PostToolUse: [{ hooks: [observe] }],
       SubagentStop: [{ hooks: [observe] }],
     };
+  }
+
+  private buildHooks(): NonNullable<ClaudeOptions["hooks"]> {
+    const hooks = this.buildSubagentEffortHooks();
+    if (this.shellGate) {
+      const gate = claudeShellGateMatcher(this.shellGate, () => this.currentMode);
+      hooks.PreToolUse = [...(hooks.PreToolUse ?? []), gate];
+    }
+    return { ...hooks, Stop: [{ hooks: [this.observeStopHook] }] };
   }
 
   // Observation-only, like the effort hooks: it never alters turn control.

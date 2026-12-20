@@ -214,6 +214,8 @@ export interface AgentCapabilityFlags {
   supportsSessionListing?: boolean;
   supportsDynamicModes: boolean;
   supportsMcpServers: boolean;
+  /** Plaion fork: the provider honours `AgentLaunchContext.shellGate`. */
+  supportsShellGate?: boolean;
   /** When false, HTTP MCP servers (such as Paseo's loopback endpoint) are not supported even if stdio MCP works. */
   supportsHttpMcpServers?: boolean;
   supportsNativePaseoTools?: boolean;
@@ -817,6 +819,11 @@ export interface AgentLaunchContext {
    * AgentSessionConfig; providers may adapt it to their native tool surface.
    */
   paseoTools?: PaseoToolCatalog;
+  /**
+   * Plaion fork: runtime-only. The provider must raise a permission request, in every mode, before
+   * a shell command this returns a reason for. Only providers with `supportsShellGate` receive it.
+   */
+  shellGate?: (command: string) => string | null;
 }
 
 export interface AgentCreateSessionOptions {

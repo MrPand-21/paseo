@@ -575,6 +575,11 @@ export class ProviderSnapshotManager {
     return this.generation.definitions[provider]?.label ?? provider;
   }
 
+  /** Plaion fork: the mode the app starts a new agent of this provider in. */
+  getDefaultModeId(provider: AgentProvider): string | null {
+    return this.generation.definitions[provider]?.defaultModeId ?? null;
+  }
+
   getAgentManagerProviderState(): AgentManagerProviderState {
     return this.createAgentManagerState(this.generation.definitions, this.providerClients);
   }
