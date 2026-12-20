@@ -94,9 +94,7 @@ test.describe("Sidebar sides", () => {
   }) => {
     await openWideWorkspace(page);
 
-    const explorerHandle = page
-      .getByTestId("workspace-explorer-sidebar-resize-handle")
-      .getByRole("separator");
+    const explorerHandle = page.getByTestId("workspace-explorer-sidebar-resize-handle");
     const explorerBefore = await boxOf(explorerDock(page));
     const explorerHandleBox = await boxOf(explorerHandle);
     expect(explorerHandleBox.x + explorerHandleBox.width).toBeGreaterThanOrEqual(

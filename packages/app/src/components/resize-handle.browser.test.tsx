@@ -8,6 +8,7 @@ import { MobilePanelsProvider } from "@/mobile-panels/provider";
 import { ExplorerFrame } from "@/screens/workspace/explorer-sidebar/frame";
 import { ShellLayoutProvider } from "@/shell-layout/provider";
 import type { ShellIntent } from "@/shell-layout/types";
+import { EXPLORER_DOCK, SHELL_ROW_DIRECTION } from "@/shell-layout/sides";
 import { ViewportProvider } from "@/shell-layout/viewport-provider";
 import { mouse, resizeTo } from "@/test/resize";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
@@ -23,6 +24,8 @@ const HIGHLIGHT_DELAY_MS = 100;
 
 const FILL = { flex: 1 };
 const ROW = { flexDirection: "row", height: 300 } as const;
+// The workspace row lists the center before Explorer, as the shell does.
+const SHELL_ROW = { flexDirection: SHELL_ROW_DIRECTION, height: 300 } as const;
 const COLUMNS: SplitNode = {
   kind: "group",
   group: {
@@ -95,7 +98,7 @@ const EXPLORER = (
   <ViewportProvider>
     <ShellLayoutProvider intent={EXPLORER_INTENT} reconcileOverlayStore={false}>
       <MobilePanelsProvider>
-        <View style={ROW}>
+        <View style={SHELL_ROW}>
           <View role="main" style={FILL} />
           <ExplorerFrame isWorkspaceActive persistenceKey="workspace">
             <View testID="panel-content" style={FILL} />
@@ -216,17 +219,27 @@ describe.each([
     node: EXPLORER,
     handle: "workspace-explorer-sidebar-resize-handle",
     width: 320,
+    edge: EXPLORER_DOCK.innerEdge,
   },
-  { name: "diff tree rail", node: TREE_RAIL, handle: "rail-resize-handle", width: 220 },
-])("docked $name", ({ node, handle, width }) => {
+  {
+    name: "diff tree rail",
+    node: TREE_RAIL,
+    handle: "rail-resize-handle",
+    width: 220,
+    edge: "left" as const,
+  },
+])("docked $name", ({ node, handle, width, edge }) => {
   it("draws a 1px idle divider over its edge and keeps the content at full width", async () => {
     await mount(node);
 
     const content = find("panel-content").getBoundingClientRect();
-    const divider = find("dock-divider-left");
+    const divider = find(`dock-divider-${edge}`);
     const line = divider.getBoundingClientRect();
     expect(getComputedStyle(divider).backgroundColor).toBe(BORDER);
-    expect({ x: line.x, width: line.width }).toEqual({ x: content.x, width: 1 });
+    expect({ x: line.x, width: line.width }).toEqual({
+      x: edge === "left" ? content.x : content.right - 1,
+      width: 1,
+    });
     expect(content.width).toBe(width);
   });
 
@@ -236,8 +249,10 @@ describe.each([
     const grip = find(handle).getBoundingClientRect();
     const hit = document.elementFromPoint(grip.x + grip.width / 2, grip.y + grip.height / 2);
     expect(hit?.closest('[role="separator"]')).toBe(find(handle));
-    const line = find("dock-divider-left").getBoundingClientRect();
-    expect(find(`${handle}-highlight`).getBoundingClientRect().x).toBe(line.x + 1);
+    const line = find(`dock-divider-${edge}`).getBoundingClientRect();
+    const highlight = find(`${handle}-highlight`).getBoundingClientRect();
+    if (edge === "left") expect(highlight.x).toBe(line.x + 1);
+    else expect(highlight.right).toBe(line.x);
   });
 });
 
@@ -254,7 +269,7 @@ function surfaceAt(x: number, y: number, handle: string) {
 
 // Each drags far enough past a width limit that the handle stops and the pointer carries on.
 describe.each(SURFACES)("dragging the $name", ({ name, node, handle }) => {
-  const pastTheLimit = name === "Explorer sidebar" ? 1190 : 10;
+  const pastTheLimit = name === "Explorer sidebar" && EXPLORER_DOCK.side === "right" ? 1190 : 10;
 
   it("shows the resize cursor wherever the pointer goes, until release", async () => {
     await mount(node);

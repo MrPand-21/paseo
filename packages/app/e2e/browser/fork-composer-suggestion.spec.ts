@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test as baseTest } from "../support/fixtures";
 import { expectAgentIdle } from "../support/helpers/agent-stream";
-import { composerLocator, submitMessage } from "../support/helpers/composer";
+import { composerLocator, expectComposerText, submitMessage } from "../support/helpers/composer";
 import { daemonWsRoutePattern } from "../support/helpers/daemon-port";
 import {
   openAgentRoute,
@@ -112,22 +112,19 @@ test.describe("Composer next-message suggestion", () => {
     await finishTurn(page, agent, "First prompt");
 
     await expect(ghostText(page)).toHaveText(SUGGESTION);
-    await expect(composerLocator(page)).toHaveValue("");
+    await expectComposerText(page, "");
     mkdirSync(SCREENSHOT_DIR, { recursive: true });
     await page.screenshot({ path: `${SCREENSHOT_DIR}/ghost.png` });
 
     await composerLocator(page).focus();
     await page.keyboard.press("Tab");
 
-    await expect(composerLocator(page)).toHaveValue(SUGGESTION);
+    await expectComposerText(page, SUGGESTION);
     await expect(composerLocator(page)).toBeFocused();
     await expect(ghostText(page)).toHaveCount(0);
-    expect(
-      await composerLocator(page).evaluate((input: HTMLTextAreaElement) => [
-        input.selectionStart,
-        input.selectionEnd,
-      ]),
-    ).toEqual([SUGGESTION.length, SUGGESTION.length]);
+    // The caret is after the suggestion, so typing goes on from its end.
+    await page.keyboard.type("!");
+    await expectComposerText(page, `${SUGGESTION}!`);
     await expect(page.getByTestId("user-message")).toHaveCount(1);
     await expectAgentIdle(page);
     expect(host.requests).toEqual([agent.agentId]);
@@ -144,8 +141,8 @@ test.describe("Composer next-message suggestion", () => {
     await expect(ghostText(page)).toHaveCount(0);
 
     await page.keyboard.press("Backspace");
-    await expect(composerLocator(page)).toHaveValue("");
-    await expect(composerLocator(page)).toHaveAttribute("placeholder", /.+/);
+    await expectComposerText(page, "");
+    await expect(composerLocator(page)).toHaveAttribute("aria-placeholder", /.+/);
     await expect(ghostText(page)).toHaveCount(0);
     expect(host.requests).toEqual([agent.agentId]);
   });
@@ -166,7 +163,7 @@ test.describe("Composer next-message suggestion", () => {
     await composerLocator(page).focus();
     await page.keyboard.press("Tab");
     await expect(composerLocator(page)).not.toBeFocused();
-    await expect(composerLocator(page)).toHaveValue("");
+    await expectComposerText(page, "");
   });
 
   test("asks for nothing while the setting is off", async ({ page, agent }) => {

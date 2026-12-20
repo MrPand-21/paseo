@@ -1888,6 +1888,14 @@ function ComposerContentImpl({
     onAccept: acceptSuggestion,
   });
   const handleSuggestionKeyPress = suggestion.handleKeyPress;
+  const handleSuggestionTextChange = suggestion.handleTextChange;
+  const handleUserInput = useCallback(
+    (text: string) => {
+      handleSuggestionTextChange(text);
+      setUserInput(text);
+    },
+    [handleSuggestionTextChange, setUserInput],
+  );
 
   // An open autocomplete owns its keys. Then Tab takes a showing suggestion, and the arrows may
   // recall sent messages.
@@ -2343,7 +2351,7 @@ function ComposerContentImpl({
         editingSession={editingSession}
         submissionError={sendErrorNode}
         value={textSource.getSnapshot()}
-        onChangeText={setUserInput}
+        onChangeText={handleUserInput}
         onSubmit={handleSubmit}
         hasExternalContent={hasExternalContent}
         allowEmptySubmit={allowEmptySubmit}

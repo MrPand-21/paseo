@@ -7,13 +7,17 @@ import { MobilePanelsProvider } from "@/mobile-panels/provider";
 import { ShellLayoutProvider } from "@/shell-layout/provider";
 import { ViewportProvider } from "@/shell-layout/viewport-provider";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
+import { EXPLORER_DOCK, SHELL_ROW_DIRECTION } from "@/shell-layout/sides";
 import { mouse } from "@/test/resize";
 import { ExplorerFrame } from "./frame";
 import { makeShellIntent } from "./testing";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const WORKSPACE_STYLE = { flexDirection: "row", height: 200 } as const;
+// The workspace row lists the center before Explorer, as the shell does.
+const WORKSPACE_STYLE = { flexDirection: SHELL_ROW_DIRECTION, height: 200 } as const;
+/** Pointer travel per point Explorer narrows by. */
+const NARROWER = -EXPLORER_DOCK.dragSign;
 const FILL = { flex: 1 };
 
 beforeEach(() => {
@@ -230,7 +234,7 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
     const startX = firstRect.left + firstRect.width / 2;
     const startY = firstRect.top + 20;
 
-    await dragHandle(startX, startX + 120, startY);
+    await dragHandle(startX, startX + 120 * NARROWER, startY);
     await expect.poll(dockWidth).toBe(480);
     expect(
       useWorkspaceLayoutStore.getState().explorerSidebarWidthByWorkspace["srv:ws"],
@@ -239,11 +243,12 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
     // 6. Drag wider (-80px) -> persists 560px and preserves across switching back to Files
     const secondRect = separator!.getBoundingClientRect();
     const secondX = secondRect.left + secondRect.width / 2;
-    await dragHandle(secondX, secondX - 80, startY);
+    await dragHandle(secondX, secondX - 80 * NARROWER, startY);
     await expect.poll(dockWidth).toBe(560);
+    // A drag on the mirrored row leaves float noise in the stored width.
     await expect
       .poll(() => useWorkspaceLayoutStore.getState().explorerSidebarWidthByWorkspace["srv:ws"])
-      .toBe(560);
+      .toBeCloseTo(560, 3);
 
     await act(async () => {
       root.render(renderFrame(undefined));
@@ -256,12 +261,12 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
     await mouse("mouseMoved", movingX, startY, 0);
     await mouse("mousePressed", movingX, startY, 1);
     // The first move past the threshold starts the pan; the dock follows from the next one.
-    await mouse("mouseMoved", movingX + 10, startY, 1);
-    await mouse("mouseMoved", movingX + 20, startY, 1);
+    await mouse("mouseMoved", movingX + 10 * NARROWER, startY, 1);
+    await mouse("mouseMoved", movingX + 20 * NARROWER, startY, 1);
     await expect.poll(dockWidth).toBeLessThan(560);
     onCommit.mockClear();
     for (const offset of [28, 36, 44, 52, 60]) {
-      await mouse("mouseMoved", movingX + offset, startY, 1);
+      await mouse("mouseMoved", movingX + offset * NARROWER, startY, 1);
       await expect.poll(dockWidth).toBeCloseTo(560 - offset, -1);
     }
     expect(onCommit).not.toHaveBeenCalled();
@@ -276,7 +281,7 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
     expect(dockWidth()).toBe(560);
     const thirdRect = separator!.getBoundingClientRect();
     const thirdX = thirdRect.left + thirdRect.width / 2;
-    await dragHandle(thirdX, thirdX + 150, startY);
+    await dragHandle(thirdX, thirdX + 150 * NARROWER, startY);
     await expect.poll(dockWidth).toBe(480);
     await expect
       .poll(() => useWorkspaceLayoutStore.getState().explorerSidebarWidthByWorkspace["srv:ws"])

@@ -536,7 +536,7 @@ describe("highlightDiffFromHunks", () => {
 
   it("does not modify unsupported file types", () => {
     const file: ParsedDiffFile = {
-      path: "data.csv",
+      path: "README.txt",
       isNew: false,
       isDeleted: false,
       additions: 1,

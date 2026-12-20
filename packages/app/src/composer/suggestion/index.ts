@@ -93,7 +93,11 @@ export function useComposerSuggestion(input: {
   /** The composer is a chat composer the user can see. */
   isVisible: boolean;
   onAccept: (text: string) => void;
-}): { text: string | null; handleKeyPress: (event: ComposerKeyPressEvent) => boolean } {
+}): {
+  text: string | null;
+  handleKeyPress: (event: ComposerKeyPressEvent) => boolean;
+  handleTextChange: (text: string) => void;
+} {
   const { serverId, agentId, client, textSource, isVisible, onAccept } = input;
   const slotKey = suggestionSlotKey(serverId, agentId);
   // Tab accepts a suggestion, so only a keyboard on the web offers one.
@@ -159,5 +163,14 @@ export function useComposerSuggestion(input: {
     [onAccept, slotKey, text],
   );
 
-  return { text, handleKeyPress };
+  // The draft publishes typed text after the next paint, so a character typed and deleted within
+  // one frame never reaches the subscription above.
+  const handleTextChange = useCallback(
+    (typed: string) => {
+      if (typed.length > 0) closeSuggestion(slotKey);
+    },
+    [slotKey],
+  );
+
+  return { text, handleKeyPress, handleTextChange };
 }

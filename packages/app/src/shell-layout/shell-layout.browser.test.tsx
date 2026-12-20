@@ -52,6 +52,7 @@ import {
 import { useWorkspaceRowPress } from "../../modules/paseo-press-feedback";
 import { CenterSlot, RegionSlot } from "./region-slot";
 import type { ShellIntent } from "./types";
+import { SIDEBAR_DOCK } from "./sides";
 import { ZERO_SAFE_AREA_INSETS } from "./viewport-model";
 import { ViewportProvider } from "./viewport-provider";
 
@@ -1288,9 +1289,13 @@ describe("Phase 3 persistent RegionSlot, LeftSidebar, WorkspaceCenterColumn, and
       const highlight = find("left-sidebar-resize-handle-highlight");
       expect(getComputedStyle(highlight).opacity).toBe("0");
 
-      const line = find("dock-divider-right").getBoundingClientRect();
+      const line = find(`dock-divider-${SIDEBAR_DOCK.innerEdge}`).getBoundingClientRect();
       expect(line.width).toBe(1);
-      expect(highlight.getBoundingClientRect().right).toBe(line.x);
+      if (SIDEBAR_DOCK.innerEdge === "right") {
+        expect(highlight.getBoundingClientRect().right).toBe(line.x);
+      } else {
+        expect(highlight.getBoundingClientRect().x).toBe(line.x + 1);
+      }
 
       await act(() => userEvent.hover(handle));
       await expect.poll(() => getComputedStyle(highlight).opacity).toBe("0.25");

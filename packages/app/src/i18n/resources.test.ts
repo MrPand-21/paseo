@@ -360,6 +360,7 @@ describe("translation resources", () => {
 
     expect(matchingKeys).toEqual(
       [
+        "connections.whatsapp.allowedPlaceholder",
         "desktop.daemon.status.pid",
         "devices.auth.hub",
         "devices.kind.hub",
