@@ -1,13 +1,18 @@
+import { readdir, rm } from "node:fs/promises";
+import path from "node:path";
 import {
   Browsers,
   DisconnectReason,
   jidNormalizedUser,
   makeWASocket,
-  // Not a React hook; the alias keeps the hooks lint rule from reading it as one.
-  useMultiFileAuthState as openAuthState,
+  migrateAuthState,
+  // Not React hooks; the aliases keep the hooks lint rule from reading them as hooks.
+  useMultiFileAuthState as openFolderStore,
+  useSqliteAuthState as openDatabaseStore,
   type WAMessage,
 } from "baileys";
 import type { Logger } from "pino";
+import { hasLegacyLink, STORE_FILE } from "./link-files.js";
 
 /**
  * Plaion fork: the WhatsApp side of the bridge. The host links as a companion device, the way
@@ -53,6 +58,26 @@ export type StartTransport = (input: {
 
 const RECONNECT_DELAY_MS = 3000;
 
+/**
+ * Opens the link's keys in one database file. A link made with the older one-file-per-key layout
+ * is copied in first and its files removed, so the phone does not have to link again.
+ */
+export async function openLinkStore(authDir: string) {
+  const store = await openDatabaseStore({
+    dbPath: path.join(authDir, STORE_FILE),
+    driver: "node:sqlite",
+  });
+  if (await hasLegacyLink(authDir)) {
+    const folder = await openFolderStore(authDir);
+    await migrateAuthState({ from: folder.state, to: store.state, verify: false });
+    await store.saveCreds();
+    for (const name of await readdir(authDir)) {
+      if (!name.startsWith(STORE_FILE)) await rm(path.join(authDir, name), { recursive: true });
+    }
+  }
+  return store;
+}
+
 function statusCodeOf(error: unknown): number | undefined {
   const output = (error as { output?: { statusCode?: number } } | undefined)?.output;
   return output?.statusCode;
@@ -86,7 +111,8 @@ export function toIncomingMessage(message: WAMessage): IncomingMessage | null {
 }
 
 export const startBaileysTransport: StartTransport = async ({ authDir, logger, onEvent }) => {
-  const { state, saveCreds } = await openAuthState(authDir);
+  const store = await openLinkStore(authDir);
+  const { state, saveCreds } = store;
   const quiet = logger.child({ module: "whatsapp" }, { level: "warn" });
   let stopped = false;
   let socket: ReturnType<typeof makeWASocket>;
@@ -99,6 +125,8 @@ export const startBaileysTransport: StartTransport = async ({ authDir, logger, o
       browser: Browsers.macOS("Desktop"),
       markOnlineOnConnect: false,
       syncFullHistory: false,
+      // Groups, broadcasts and channels never reach the agents, so their keys are not kept.
+      shouldIgnoreJid: (jid) => !isDirectChat(jid),
     });
     socket.ev.on("creds.update", saveCreds);
     socket.ev.on("connection.update", (update) => {
@@ -144,6 +172,7 @@ export const startBaileysTransport: StartTransport = async ({ authDir, logger, o
     stopped = true;
     if (retry) clearTimeout(retry);
     socket.end(undefined);
+    store.close();
   };
 
   return {
@@ -155,6 +184,7 @@ export const startBaileysTransport: StartTransport = async ({ authDir, logger, o
       stopped = true;
       if (retry) clearTimeout(retry);
       await socket.logout().catch(() => socket.end(undefined));
+      store.close();
     },
     stop,
   };

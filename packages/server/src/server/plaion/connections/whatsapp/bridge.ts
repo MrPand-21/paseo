@@ -1,9 +1,10 @@
-import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import QRCode from "qrcode";
 import type { Logger } from "pino";
 import type { PlaionConnection } from "@getpaseo/protocol/plaion/connections";
 import { DEFAULT_UPDATES_MINUTES, WhatsAppChat, type AgentEvent, type AgentPort } from "./chat.js";
+import { hasLink } from "./link-files.js";
 import type {
   IncomingMessage,
   StartTransport,
@@ -112,11 +113,7 @@ export class WhatsAppBridge {
   async start(): Promise<void> {
     await this.readConfig();
     this.chat?.setUpdatesMinutes(this.updatesMinutes);
-    const linkedBefore = await access(path.join(this.authDir, "creds.json")).then(
-      () => true,
-      () => false,
-    );
-    if (linkedBefore) await this.connect();
+    if (await hasLink(this.authDir)) await this.connect();
   }
 
   async link(): Promise<void> {
@@ -238,10 +235,8 @@ export class WhatsAppBridge {
     // WhatsApp replays recent history after a reconnect.
     if (message.timestamp < this.connectedAt - CLOCK_SLACK_SECONDS) return;
     if (!isAllowedSender(message, this.me, this.allowed)) {
-      this.options.logger.info(
-        { senders: message.senders.map(digitsOf) },
-        "WhatsApp bridge ignored a sender that is not allowed",
-      );
+      // No number is logged: the account's other chats are none of the log's business.
+      this.options.logger.debug("WhatsApp bridge ignored a sender that is not allowed");
       return;
     }
     await this.chat.handleMessage(message.chat, message.text);
