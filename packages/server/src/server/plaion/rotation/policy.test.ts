@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   decideRotation,
   holdForLimit,
+  pickStartAccount,
   type Candidate,
   type Hold,
   type RotationDecision,
@@ -256,6 +257,38 @@ describe("decideRotation", () => {
 
     expect(first).toEqual({ kind: "switch", to: "claude-b" });
     expect(second).toEqual(first);
+  });
+});
+
+describe("pickStartAccount", () => {
+  const pick = (preferred: string, candidates: Candidate[], model: string | null = null) =>
+    pickStartAccount({ preferred, model, candidates, now: NOW, capPercent: 95 });
+
+  it("starts a new agent on the account with room whose weekly window resets soonest", () => {
+    const candidates = [
+      account("claude", { usage: [fiveHour(10), weekly(10, 100)] }),
+      account("claude-profile-2", { usage: [fiveHour(10), weekly(10, 20)] }),
+      account("claude-profile-3", { usage: [fiveHour(99), weekly(10, 5)] }),
+    ];
+    expect(pick("claude", candidates)).toBe("claude-profile-2");
+  });
+
+  it("skips held, excluded and unread accounts, and other providers", () => {
+    const candidates = [
+      account("claude", { usage: [fiveHour(100), weekly(10)] }),
+      account("claude-profile-2", { hold: hold("claude-profile-2", 2) }),
+      account("claude-profile-3", { excluded: true }),
+      account("claude-profile-4", { usage: null }),
+      account("codex", { base: "codex", usage: [fiveHour(1), weekly(1, 1)] }),
+      account("claude-profile-5", { usage: [fiveHour(10), weekly(10, 90)] }),
+    ];
+    expect(pick("claude", candidates)).toBe("claude-profile-5");
+  });
+
+  it("keeps the preferred account when none has room or it is unknown", () => {
+    const full = [account("claude", { usage: [fiveHour(100), weekly(10)] })];
+    expect(pick("claude", full)).toBe("claude");
+    expect(pick("gemini", full)).toBe("gemini");
   });
 });
 

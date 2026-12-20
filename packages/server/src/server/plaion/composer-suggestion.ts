@@ -6,6 +6,7 @@ import {
   type StructuredGenerationLogger,
 } from "../agent/agent-response-loop.js";
 import type { AgentTimelineItem } from "../agent/agent-sdk-types.js";
+import type { OpenAiClient } from "./ai/openai-client.js";
 import type { ProviderSnapshotManager } from "../agent/provider-snapshot-manager.js";
 import {
   resolveStructuredGenerationProviders,
@@ -197,6 +198,40 @@ export function createAgentNextMessageGeneration(deps: {
         },
       });
       return result.suggestion;
+    },
+  };
+}
+
+const OPENAI_SUGGESTION_MAX_OUTPUT_TOKENS = 2_000;
+
+/** The `suggestion` field of the model's JSON answer, or the answer itself when it is not JSON. */
+export function readSuggestionField(raw: string): string {
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) return raw;
+  try {
+    const parsed: unknown = JSON.parse(raw.slice(start, end + 1));
+    const suggestion = (parsed as { suggestion?: unknown }).suggestion;
+    return typeof suggestion === "string" ? suggestion : "";
+  } catch {
+    return raw;
+  }
+}
+
+/**
+ * NextMessageGeneration on the host's OpenAI key: one small request and no agent session, so a
+ * suggestion costs no Claude usage.
+ */
+export function createOpenAiNextMessageGeneration(
+  createClient: () => Pick<OpenAiClient, "complete">,
+): NextMessageGeneration {
+  return {
+    async generate({ prompt }) {
+      const raw = await createClient().complete({
+        input: prompt,
+        maxOutputTokens: OPENAI_SUGGESTION_MAX_OUTPUT_TOKENS,
+      });
+      return readSuggestionField(raw);
     },
   };
 }

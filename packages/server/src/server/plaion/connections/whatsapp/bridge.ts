@@ -3,7 +3,7 @@ import path from "node:path";
 import QRCode from "qrcode";
 import type { Logger } from "pino";
 import type { PlaionConnection } from "@getpaseo/protocol/plaion/connections";
-import { WhatsAppChat, type AgentEvent, type AgentPort } from "./chat.js";
+import { DEFAULT_UPDATES_MINUTES, WhatsAppChat, type AgentEvent, type AgentPort } from "./chat.js";
 import type {
   IncomingMessage,
   StartTransport,
@@ -33,6 +33,7 @@ export interface WhatsAppBridgeOptions {
 const REPLY_MARK = "\u200B";
 const MIN_NUMBER_DIGITS = 6;
 const CLOCK_SLACK_SECONDS = 10;
+const TICK_MS = 60_000;
 
 export function digitsOf(value: string): string {
   return value.split("@")[0]?.split(":")[0]?.replace(/\D/g, "") ?? "";
@@ -66,11 +67,29 @@ export class WhatsAppBridge {
   private transport: WhatsAppTransport | null = null;
   private chat: WhatsAppChat | null = null;
   private connectedAt = 0;
+  private updatesMinutes = DEFAULT_UPDATES_MINUTES;
+  private ticker: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly options: WhatsAppBridgeOptions) {}
 
   attachAgents(agents: AgentPort): void {
-    this.chat = new WhatsAppChat(agents, (chat, text) => this.send(chat, text));
+    this.chat = new WhatsAppChat(agents, (chat, text) => this.send(chat, text), {
+      updatesMinutes: this.updatesMinutes,
+      now: this.options.now,
+      onUpdatesChange: (minutes) => {
+        this.updatesMinutes = minutes;
+        this.saveConfig().catch((err: unknown) => {
+          this.options.logger.warn({ err }, "WhatsApp bridge could not save its settings");
+        });
+      },
+    });
+    this.ticker = setInterval(() => {
+      if (this.status !== "linked") return;
+      this.chat?.tick().catch((err: unknown) => {
+        this.options.logger.warn({ err }, "WhatsApp bridge could not send its updates");
+      });
+    }, TICK_MS);
+    this.ticker.unref?.();
   }
 
   onAgentEvent(event: AgentEvent): void {
@@ -91,7 +110,8 @@ export class WhatsAppBridge {
 
   /** Reconnects a link made earlier. A host that was never linked stays as it is. */
   async start(): Promise<void> {
-    this.allowed = await this.readAllowed();
+    await this.readConfig();
+    this.chat?.setUpdatesMinutes(this.updatesMinutes);
     const linkedBefore = await access(path.join(this.authDir, "creds.json")).then(
       () => true,
       () => false,
@@ -114,11 +134,12 @@ export class WhatsAppBridge {
 
   async setAllowed(numbers: readonly string[]): Promise<void> {
     this.allowed = normalizeAllowed(numbers);
-    await mkdir(this.options.dir, { recursive: true });
-    await writeFile(this.configPath, JSON.stringify({ allowed: this.allowed }, null, 2));
+    await this.saveConfig();
   }
 
   dispose(): void {
+    if (this.ticker) clearInterval(this.ticker);
+    this.ticker = null;
     this.transport?.stop();
     this.transport = null;
   }
@@ -131,14 +152,28 @@ export class WhatsAppBridge {
     return path.join(this.options.dir, "config.json");
   }
 
-  private async readAllowed(): Promise<string[]> {
+  private async readConfig(): Promise<void> {
     try {
-      const parsed: unknown = JSON.parse(await readFile(this.configPath, "utf8"));
-      const allowed = (parsed as { allowed?: unknown }).allowed;
-      return Array.isArray(allowed) ? normalizeAllowed(allowed.map(String)) : [];
+      const parsed = JSON.parse(await readFile(this.configPath, "utf8")) as {
+        allowed?: unknown;
+        updatesMinutes?: unknown;
+      };
+      if (Array.isArray(parsed.allowed))
+        this.allowed = normalizeAllowed(parsed.allowed.map(String));
+      if (typeof parsed.updatesMinutes === "number" && parsed.updatesMinutes >= 0) {
+        this.updatesMinutes = parsed.updatesMinutes;
+      }
     } catch {
-      return [];
+      // No settings saved yet.
     }
+  }
+
+  private async saveConfig(): Promise<void> {
+    await mkdir(this.options.dir, { recursive: true });
+    await writeFile(
+      this.configPath,
+      JSON.stringify({ allowed: this.allowed, updatesMinutes: this.updatesMinutes }, null, 2),
+    );
   }
 
   private async connect(): Promise<void> {
@@ -184,6 +219,8 @@ export class WhatsAppBridge {
         this.status = "linked";
         this.qr = undefined;
         this.detail = `+${digitsOf(event.me.phone)}`;
+        // The owner's chat with themselves hears about agents before it has written anything.
+        this.chat?.addChat(event.me.phone);
         this.connectedAt = this.nowSeconds();
         return;
       case "closed":

@@ -9,6 +9,8 @@ import {
   type NextMessageGeneration,
   type NextMessageGenerationRequest,
   type SuggestNextMessageRequest,
+  createOpenAiNextMessageGeneration,
+  readSuggestionField,
 } from "./composer-suggestion.js";
 
 function user(text: string): AgentTimelineItem {
@@ -215,5 +217,30 @@ describe("answerSuggestNextMessageRequest", () => {
 
     expect(response.payload).toMatchObject({ suggestion: null, error: "Unknown agent 'agent-1'" });
     expect(requests).toEqual([]);
+  });
+});
+
+describe("suggestions through the host's OpenAI key", () => {
+  it.each([
+    ['{"suggestion":"Yes, go ahead"}', "Yes, go ahead"],
+    ['```json\n{ "suggestion": "Run the tests" }\n```', "Run the tests"],
+    ['{"suggestion":""}', ""],
+    ['{"other":1}', ""],
+    ["Run the tests", "Run the tests"],
+    ["{not json", "{not json"],
+  ])("reads %j", (raw, suggestion) => {
+    expect(readSuggestionField(raw)).toBe(suggestion);
+  });
+
+  it("asks the model once with the prompt and returns its suggestion", async () => {
+    const inputs: string[] = [];
+    const generation = createOpenAiNextMessageGeneration(() => ({
+      complete: async (request) => {
+        inputs.push(request.input);
+        return '{"suggestion":"Ship it"}';
+      },
+    }));
+    expect(await generation.generate({ cwd: "/repo", prompt: "the prompt" })).toBe("Ship it");
+    expect(inputs).toEqual(["the prompt"]);
   });
 });
