@@ -5,6 +5,7 @@ import type { HoldStore } from "./holds.js";
 import {
   decideRotation,
   holdForLimit,
+  pickStartAccount,
   type Candidate,
   type Hold,
   type RotationDecision,
@@ -104,6 +105,9 @@ export interface Rotator {
   onTurnEnded(agentId: string): void;
   forget(agentId: string): void;
   phaseOf(agentId: string): AgentRotation;
+  /** The login of `preferred`'s provider a new agent on `model` should start on. */
+  pickStartAccount(preferred: string, model: string | null): Promise<string>;
+  labelOf(provider: string): string;
 }
 
 const PUBLISH: TurnFailureVerdict = { kind: "publish" };
@@ -222,6 +226,39 @@ export function createRotator(deps: RotatorDeps): Rotator {
 
   return {
     phaseOf,
+    labelOf,
+    async pickStartAccount(preferred, model) {
+      try {
+        const settings = await deps.settings();
+        if (!settings.enabled) return preferred;
+        const accounts = deps.accounts();
+        const base = accounts.find((account) => account.provider === preferred)?.base;
+        const siblings = accounts.filter((account) => account.base === base);
+        if (siblings.length < 2) return preferred;
+        const now = deps.now();
+        const usage = await deps.usage(
+          siblings.map((account) => ({ provider: account.provider, model })),
+        );
+        const holds = await deps.holds.active(now);
+        return pickStartAccount({
+          preferred,
+          model,
+          now,
+          capPercent: settings.capPercent,
+          candidates: siblings.map((account, index) => ({
+            provider: account.provider,
+            base: account.base,
+            enabled: account.enabled,
+            excluded: settings.exclude.includes(account.provider),
+            usage: usage[index] ?? null,
+            hold: holds.find((hold) => hold.provider === account.provider) ?? null,
+          })),
+        });
+      } catch (error) {
+        deps.logger.warn({ err: error, preferred }, "Could not pick a start account");
+        return preferred;
+      }
+    },
     observeUsage: (agentId, windows) => {
       if (windows.length > 0) observed.set(agentId, windows);
     },

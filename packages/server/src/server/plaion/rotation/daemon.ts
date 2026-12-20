@@ -24,13 +24,20 @@ export interface DaemonProviderRotation {
 }
 
 /** Wires account rotation to the daemon's providers, usage reports and saved config. */
-export function wireDaemonProviderRotation(daemon: DaemonProviderRotation): () => void {
+export interface DaemonRotationHandle {
+  stop: () => void;
+  /** The login a new agent should start on, given the one it would otherwise use. */
+  pickStartAccount: (preferred: string, model: string | null) => Promise<string>;
+  labelOf: (provider: string) => string;
+}
+
+export function wireDaemonProviderRotation(daemon: DaemonProviderRotation): DaemonRotationHandle {
   const { providerSnapshotManager, logger } = daemon;
   const baseOf = (provider: string): string =>
     providerSnapshotManager.getAgentManagerProviderState().providerDefinitions[provider]
       ?.derivedFromProviderId ?? provider;
 
-  return wireProviderRotation({
+  const { rotator, dispose } = wireProviderRotation({
     agentManager: daemon.agentManager,
     logger,
     paseoHome: daemon.paseoHome,
@@ -72,5 +79,10 @@ export function wireDaemonProviderRotation(daemon: DaemonProviderRotation): () =
       });
       return reports.map(readingFromReports);
     },
-  }).dispose;
+  });
+  return {
+    stop: dispose,
+    pickStartAccount: (preferred, model) => rotator.pickStartAccount(preferred, model),
+    labelOf: (provider) => rotator.labelOf(provider),
+  };
 }

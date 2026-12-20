@@ -84,6 +84,33 @@ export function decideRotation(question: RotationQuestion): RotationDecision {
     : { kind: "exhausted" };
 }
 
+/**
+ * The account a new agent starts on: the choice rotation makes, with no account ruled out as the
+ * failed one. `preferred` is kept when no account of its base has room.
+ */
+export function pickStartAccount(
+  question: Omit<RotationQuestion, "failed"> & { preferred: string },
+): string {
+  const preferred = question.candidates.find(
+    (candidate) => candidate.provider === question.preferred,
+  );
+  if (!preferred) return question.preferred;
+  const asked = { ...question, failed: question.preferred };
+  const target = question.candidates
+    .filter(
+      (candidate) =>
+        candidate.base === preferred.base &&
+        candidate.enabled &&
+        !candidate.excluded &&
+        hasRoom(candidate, asked),
+    )
+    .sort(
+      (left, right) =>
+        weeklyReset(left) - weeklyReset(right) || compareIds(left.provider, right.provider),
+    )[0];
+  return target?.provider ?? question.preferred;
+}
+
 /** The hold a failed account gets: until the reset of the window that is full. */
 export function holdForLimit(input: {
   provider: string;

@@ -58,6 +58,7 @@ describe("the WhatsApp bridge", () => {
     const agents: AgentPort = {
       list: () => [{ id: "a", title: "Task", status: "idle", updatedAt: 1 }],
       send: async (_agentId, text) => void prompts.push(text),
+      start: async () => ({ id: "b", title: "New", account: "Claude" }),
       answerPermission: async () => undefined,
       lastReply: async () => "Done.",
     };
@@ -140,6 +141,7 @@ describe("the WhatsApp bridge", () => {
     await bridge.setAllowed(["+49 222 333 444"]);
     expect(JSON.parse(await readFile(path.join(dir, "config.json"), "utf8"))).toEqual({
       allowed: ["49222333444"],
+      updatesMinutes: 30,
     });
     const next = makeBridge();
     await next.start();

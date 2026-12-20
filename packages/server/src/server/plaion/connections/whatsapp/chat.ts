@@ -10,16 +10,25 @@ export interface ChatAgent {
   updatedAt: number;
 }
 
+export interface StartedAgent {
+  id: string;
+  title: string;
+  /** The account the new agent runs on, as the app names it. */
+  account: string;
+}
+
 /** The part of the daemon the chat drives. */
 export interface AgentPort {
   list(): ChatAgent[];
   send(agentId: string, text: string): Promise<void>;
+  /** Starts a new agent beside `likeAgentId`: same project, model and mode, on the freest account. */
+  start(likeAgentId: string, prompt: string): Promise<StartedAgent>;
   answerPermission(agentId: string, requestId: string, allow: boolean): Promise<void>;
   lastReply(agentId: string): Promise<string | null>;
 }
 
 export type AgentEvent =
-  | { kind: "turn_completed"; agentId: string }
+  | { kind: "turn_completed"; agentId: string; durationMs?: number }
   | { kind: "turn_failed"; agentId: string; error: string }
   | { kind: "permission_requested"; agentId: string; requestId: string; summary: string };
 
@@ -28,6 +37,8 @@ export type ChatCommand =
   | { kind: "agents" }
   | { kind: "use"; index: number }
   | { kind: "answer"; allow: boolean }
+  | { kind: "new"; text: string }
+  | { kind: "updates"; minutes: number | null }
   | { kind: "prompt"; text: string };
 
 const WORDS: Record<string, ChatCommand> = {
@@ -42,6 +53,7 @@ const WORDS: Record<string, ChatCommand> = {
   no: { kind: "answer", allow: false },
   n: { kind: "answer", allow: false },
   deny: { kind: "answer", allow: false },
+  updates: { kind: "updates", minutes: null },
 };
 
 export function parseCommand(text: string): ChatCommand {
@@ -50,17 +62,30 @@ export function parseCommand(text: string): ChatCommand {
   if (word) return word;
   const use = /^(?:use\s+)?(\d{1,2})$/i.exec(trimmed);
   if (use) return { kind: "use", index: Number(use[1]) };
+  const updates = /^updates\s+(off|\d{1,4})$/i.exec(trimmed);
+  if (updates) {
+    const value = updates[1] ?? "off";
+    return { kind: "updates", minutes: value.toLowerCase() === "off" ? 0 : Number(value) };
+  }
+  const fresh = /^new[:\s]+([\s\S]+)$/i.exec(trimmed);
+  if (fresh) return { kind: "new", text: (fresh[1] ?? "").trim() };
   return { kind: "prompt", text: trimmed };
 }
 
 const LIST_SIZE = 9;
 const REPLY_LIMIT = 3500;
+const DIGEST_LINE_CHARS = 200;
+/** A turn shorter than this is a quick exchange, not an update worth a message. */
+export const BIG_TURN_MS = 60_000;
+export const DEFAULT_UPDATES_MINUTES = 30;
 
 export const HELP_TEXT = [
   "*agents* lists your agents.",
   "A number picks one.",
   "Anything else goes to the agent you picked.",
-  "*yes* or *no* answers what it asks.",
+  "*new* followed by a task starts a new agent beside the picked one, on the freest account.",
+  "*yes* or *no* answers what an agent asks.",
+  "*updates 30* sends a summary of other agents every 30 minutes; *updates off* stops it.",
 ].join("\n");
 
 /** WhatsApp shows `*bold*`, where agents write `**bold**`. */
@@ -69,19 +94,47 @@ export function toWhatsAppText(markdown: string): string {
   return text.length > REPLY_LIMIT ? `${text.slice(0, REPLY_LIMIT)}\n… (cut)` : text;
 }
 
+function oneLine(text: string, maxChars: number): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > maxChars ? `${flat.slice(0, maxChars)}…` : flat;
+}
+
 interface ChatState {
   selected: string | null;
   listed: string[];
   pending: { agentId: string; requestId: string } | null;
 }
 
+export interface WhatsAppChatOptions {
+  updatesMinutes?: number;
+  onUpdatesChange?: (minutes: number) => void;
+  now?: () => number;
+}
+
 export class WhatsAppChat {
   private readonly chats = new Map<string, ChatState>();
+  /** Finished work of agents nobody picked, waiting for the next summary. Newest per agent. */
+  private readonly digest = new Map<string, string>();
+  private updatesMinutes: number;
+  private lastDigestAt: number;
 
   constructor(
     private readonly agents: AgentPort,
     private readonly reply: (chat: string, text: string) => Promise<void>,
-  ) {}
+    private readonly options: WhatsAppChatOptions = {},
+  ) {
+    this.updatesMinutes = options.updatesMinutes ?? DEFAULT_UPDATES_MINUTES;
+    this.lastDigestAt = this.now();
+  }
+
+  /** The chat that hears about agents even before it has written anything. */
+  addChat(chat: string): void {
+    this.stateOf(chat);
+  }
+
+  setUpdatesMinutes(minutes: number): void {
+    this.updatesMinutes = minutes;
+  }
 
   async handleMessage(chat: string, text: string): Promise<void> {
     const state = this.stateOf(chat);
@@ -95,25 +148,54 @@ export class WhatsAppChat {
         return this.reply(chat, this.select(state, command.index));
       case "answer":
         return this.reply(chat, await this.answer(state, command.allow));
+      case "new":
+        return this.reply(chat, await this.startNew(state, command.text));
+      case "updates":
+        return this.reply(chat, this.setUpdates(command.minutes));
       case "prompt":
         return this.reply(chat, await this.prompt(state, command.text));
     }
   }
 
   async handleAgentEvent(event: AgentEvent): Promise<void> {
-    for (const [chat, state] of this.chats) {
-      if (state.selected !== event.agentId) continue;
-      const title = this.titleOf(event.agentId);
-      if (event.kind === "turn_completed") {
-        const last = await this.agents.lastReply(event.agentId);
+    const title = this.titleOf(event.agentId);
+    if (event.kind === "turn_completed") {
+      const last = await this.agents.lastReply(event.agentId);
+      const picked = [...this.chats].filter(([, state]) => state.selected === event.agentId);
+      for (const [chat] of picked) {
         await this.reply(chat, last ? toWhatsAppText(last) : `${title} finished.`);
-      } else if (event.kind === "turn_failed") {
+      }
+      if (picked.length === 0 && (event.durationMs ?? 0) >= BIG_TURN_MS) {
+        this.digest.set(
+          event.agentId,
+          `• *${title}* finished: ${last ? oneLine(last, DIGEST_LINE_CHARS) : "no reply"}`,
+        );
+      }
+      return;
+    }
+    // A stopped agent or one waiting for an answer is told at once, picked or not.
+    for (const [chat, state] of this.chats) {
+      if (event.kind === "turn_failed") {
         await this.reply(chat, `${title} stopped: ${event.error}`);
       } else {
         state.pending = { agentId: event.agentId, requestId: event.requestId };
         await this.reply(chat, `${title} asks: ${event.summary}\nReply *yes* or *no*.`);
       }
     }
+  }
+
+  /** Sends the summary when one is due. The bridge calls this on a timer. */
+  async tick(): Promise<void> {
+    if (this.updatesMinutes <= 0 || this.digest.size === 0) return;
+    if (this.now() - this.lastDigestAt < this.updatesMinutes * 60_000) return;
+    const text = ["Updates", ...this.digest.values()].join("\n");
+    this.digest.clear();
+    this.lastDigestAt = this.now();
+    for (const chat of this.chats.keys()) await this.reply(chat, text);
+  }
+
+  private now(): number {
+    return this.options.now?.() ?? Date.now();
   }
 
   private stateOf(chat: string): ChatState {
@@ -148,6 +230,7 @@ export class WhatsAppChat {
     if (!agentId) return `There is no agent ${index}. Send *agents* to see the list.`;
     state.selected = agentId;
     state.pending = null;
+    this.digest.delete(agentId);
     return `Now talking to ${this.titleOf(agentId)}.`;
   }
 
@@ -161,6 +244,32 @@ export class WhatsAppChat {
     } catch (error) {
       return `Could not answer: ${messageOf(error)}`;
     }
+  }
+
+  private async startNew(state: ChatState, text: string): Promise<string> {
+    if (!text) return "Write the task after *new*.";
+    if (!state.selected) {
+      return `Pick an agent first. The new one starts in the same project.\n\n${this.listAgents(state)}`;
+    }
+    try {
+      const started = await this.agents.start(state.selected, text);
+      state.selected = started.id;
+      state.pending = null;
+      return `Started ${started.title} on ${started.account}. You are now talking to it.`;
+    } catch (error) {
+      return `Could not start: ${messageOf(error)}`;
+    }
+  }
+
+  private setUpdates(minutes: number | null): string {
+    if (minutes !== null) {
+      this.updatesMinutes = minutes;
+      this.lastDigestAt = this.now();
+      this.options.onUpdatesChange?.(minutes);
+    }
+    return this.updatesMinutes > 0
+      ? `Updates about other agents come every ${this.updatesMinutes} minutes. An agent that stops or asks something is reported at once.`
+      : "Updates are off. An agent that stops or asks something is still reported at once.";
   }
 
   private async prompt(state: ChatState, text: string): Promise<string> {

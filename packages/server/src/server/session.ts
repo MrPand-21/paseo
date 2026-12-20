@@ -276,6 +276,7 @@ import {
   SUGGESTION_TIMELINE_TAIL_ROWS,
   answerSuggestNextMessageRequest,
   createAgentNextMessageGeneration,
+  createOpenAiNextMessageGeneration,
   type SuggestNextMessageRequest,
 } from "./plaion/composer-suggestion.js";
 import { ScheduleSession } from "./session/schedule/schedule-session.js";
@@ -10920,6 +10921,8 @@ export class Session {
     msg: SuggestNextMessageRequest,
     source?: object,
   ): Promise<void> {
+    // With an OpenAI key on the host the suggestion runs there; otherwise on an agent provider.
+    const openAi = await readOpenAiConfig({ paseoHome: this.paseoHome });
     const response = await answerSuggestNextMessageRequest(msg, {
       readSubject: async (agentId) => {
         const agent = await this.loadAgentHistoryPayload(agentId);
@@ -10929,12 +10932,14 @@ export class Session {
         });
         return { cwd: agent.cwd, items: tail.rows.map((row) => row.item) };
       },
-      generation: createAgentNextMessageGeneration({
-        agentManager: this.agentManager,
-        providerSnapshotManager: this.providerSnapshotManager,
-        readDaemonConfig: () => this.readStructuredGenerationDaemonConfig(),
-        logger: this.sessionLogger,
-      }),
+      generation: openAi.apiKey
+        ? createOpenAiNextMessageGeneration(() => createOpenAiClient(openAi))
+        : createAgentNextMessageGeneration({
+            agentManager: this.agentManager,
+            providerSnapshotManager: this.providerSnapshotManager,
+            readDaemonConfig: () => this.readStructuredGenerationDaemonConfig(),
+            logger: this.sessionLogger,
+          }),
       logger: this.sessionLogger,
     });
     this.emitForSource(response, source);
