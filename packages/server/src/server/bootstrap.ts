@@ -1269,6 +1269,7 @@ async function assemblePaseoDaemon({
     providerSnapshotManager,
     pluginRuntime,
     usageEnabled: () => daemonConfigStore.get().usage?.enabled !== false,
+    updateSettings: (change) => daemonConfigStore.updateRotation(change),
   });
 
   const whatsappBridge = new WhatsAppBridge({

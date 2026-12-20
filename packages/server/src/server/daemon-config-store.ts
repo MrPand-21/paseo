@@ -1065,6 +1065,24 @@ export class DaemonConfigStore {
     });
   }
 
+  /** Plaion fork: reads, changes, and saves `agents.rotation` as one queued step. */
+  public updateRotation(
+    change: (
+      current: NonNullable<NonNullable<PersistedConfig["agents"]>["rotation"]>,
+    ) => NonNullable<NonNullable<PersistedConfig["agents"]>["rotation"]>,
+  ): Promise<void> {
+    return this.enqueue(async () => {
+      const persisted = await loadPersistedConfigAsync(this.paseoHome, this.logger);
+      const rotation = change(persisted.agents?.rotation ?? {});
+      const withRotation = (source: PersistedConfig): PersistedConfig => ({
+        ...source,
+        agents: { ...source.agents, rotation },
+      });
+      await savePersistedConfigAsync(this.paseoHome, withRotation(persisted), this.logger);
+      this.lastKnownPersisted = withRotation(this.lastKnownPersisted);
+    });
+  }
+
   public readServicePorts(): Promise<NonNullable<PersistedConfig["worktrees"]>["servicePorts"]> {
     return this.enqueue(
       async () =>

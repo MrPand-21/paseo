@@ -49,6 +49,7 @@ import {
   useHosts,
 } from "@/runtime/host-runtime";
 import { ProviderList } from "@/provider-settings";
+import { RotationSettingsBlock } from "@/plaion/rotation/settings-block";
 import { openProviderSettings } from "@/navigation/settings-navigation";
 import { HostUsageSection } from "@/usage";
 import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-page";
@@ -388,6 +389,7 @@ export function HostProvidersPage({ serverId }: { serverId: string }) {
   return (
     <View>
       <ProviderList serverId={serverId} onOpenProvider={openProvider} />
+      <RotationSettingsBlock serverId={serverId} />
     </View>
   );
 }

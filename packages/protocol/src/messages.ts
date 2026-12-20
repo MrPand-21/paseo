@@ -478,7 +478,14 @@ import {
   PlaionSearchRequestSchema,
   PlaionSearchResponseSchema,
 } from "./plaion/search.js";
-import { PlaionRotationFeatureFlags, ProviderSwitchCauseSchema } from "./plaion/rotation.js";
+import {
+  PlaionRotationFeatureFlags,
+  PlaionRotationGetRequestSchema,
+  PlaionRotationGetResponseSchema,
+  PlaionRotationSetRequestSchema,
+  PlaionRotationSetResponseSchema,
+  ProviderSwitchCauseSchema,
+} from "./plaion/rotation.js";
 import type {
   AgentCapabilityFlags,
   AgentMetric,
@@ -4511,6 +4518,8 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   PlaionCommitRecapRequestSchema,
   PlaionConnectionsListRequestSchema,
   PlaionConnectionsUpdateRequestSchema,
+  PlaionRotationGetRequestSchema,
+  PlaionRotationSetRequestSchema,
   PlaionSearchRequestSchema,
   ClearAgentAttentionMessageSchema,
   ClientHeartbeatMessageSchema,
@@ -9125,6 +9134,8 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   PlaionCommitRecapResponseSchema,
   PlaionConnectionsListResponseSchema,
   PlaionConnectionsUpdateResponseSchema,
+  PlaionRotationGetResponseSchema,
+  PlaionRotationSetResponseSchema,
   PlaionSearchResponseSchema,
   ListProviderModelsResponseMessageSchema,
   ListProviderModesResponseMessageSchema,

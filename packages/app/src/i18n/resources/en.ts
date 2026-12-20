@@ -1,4 +1,5 @@
 import { connections } from "./connections";
+import { rotation } from "./rotation";
 import { mcpServer } from "./mcp-server";
 import { pluginGallery } from "./plugin-gallery";
 
@@ -4374,6 +4375,7 @@ export const en = {
   },
   mcpServer: mcpServer.en,
   connections: connections.en,
+  rotation: rotation.en,
 } as const;
 
 type WidenStringLeaves<T> = {

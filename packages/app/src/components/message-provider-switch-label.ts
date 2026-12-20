@@ -1,5 +1,6 @@
 import type { ProviderSwitchCause } from "@getpaseo/protocol/plaion/rotation";
 import { i18n } from "@/i18n/i18next";
+import { formatResetTime } from "@/plaion/rotation/model";
 import { formatMessageTimestamp } from "@/utils/time";
 
 export interface ProviderSwitchLabelInput {
@@ -36,7 +37,7 @@ export function getNotificationMessage(input: {
   const resets = new Date(cause.resetsAt);
   if (!Number.isFinite(resets.getTime())) return message;
   return i18n.t("message.providerSwitch.waitingForReset", {
-    time: formatMessageTimestamp(resets, now),
+    time: formatResetTime(resets, now),
     account: cause.account,
   });
 }

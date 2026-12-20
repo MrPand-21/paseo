@@ -1,5 +1,6 @@
 import { type TranslationResources } from "./en";
 import { connections } from "./connections";
+import { rotation } from "./rotation";
 import { mcpServer } from "./mcp-server";
 import { pluginSettings } from "./plugin-settings";
 
@@ -4209,4 +4210,5 @@ export const zhCN: TranslationResources = {
   },
   mcpServer: mcpServer["zh-CN"],
   connections: connections["zh-CN"],
+  rotation: rotation["zh-CN"],
 };

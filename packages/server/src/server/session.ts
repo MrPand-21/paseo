@@ -272,6 +272,7 @@ import {
   answerConnectionsListRequest,
   answerConnectionsUpdateRequest,
 } from "./plaion/connections/registry.js";
+import { answerRotationGetRequest, answerRotationSetRequest } from "./plaion/rotation/settings.js";
 import {
   SUGGESTION_TIMELINE_TAIL_ROWS,
   answerSuggestNextMessageRequest,
@@ -4078,6 +4079,12 @@ export class Session {
       return answerConnectionsUpdateRequest(msg).then((response) =>
         this.emitForSource(response, source),
       );
+    }
+    if (msg.type === "plaion.rotation.get.request") {
+      return answerRotationGetRequest(msg).then((response) => this.emitForSource(response, source));
+    }
+    if (msg.type === "plaion.rotation.set.request") {
+      return answerRotationSetRequest(msg).then((response) => this.emitForSource(response, source));
     }
     return undefined;
   }

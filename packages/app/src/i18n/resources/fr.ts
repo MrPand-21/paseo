@@ -1,5 +1,6 @@
 import { en, type TranslationResources } from "./en";
 import { connections } from "./connections";
+import { rotation } from "./rotation";
 import { mcpServer } from "./mcp-server";
 import { pluginSettings } from "./plugin-settings";
 
@@ -4366,4 +4367,5 @@ export const fr: TranslationResources = {
   },
   mcpServer: mcpServer.fr,
   connections: connections.fr,
+  rotation: rotation.fr,
 };

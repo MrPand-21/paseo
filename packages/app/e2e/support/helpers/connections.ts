@@ -29,7 +29,16 @@ export async function captureConnectionsScreenshots(page: Page, name: string): P
 }
 
 /** Makes a daemon look like one from before Connections by dropping its feature flag. */
-export async function stripConnectionsFeature(page: Page, endpoint: string): Promise<void> {
+export function stripConnectionsFeature(page: Page, endpoint: string): Promise<void> {
+  return stripHostFeature(page, endpoint, "plaionConnections");
+}
+
+/** Makes a daemon look like one from before a feature by dropping its `server_info` flag. */
+export async function stripHostFeature(
+  page: Page,
+  endpoint: string,
+  feature: string,
+): Promise<void> {
   const port = endpoint.split(":").pop();
   if (!port) {
     throw new Error(`Unexpected daemon endpoint: ${endpoint}`);
@@ -48,7 +57,7 @@ export async function stripConnectionsFeature(page: Page, endpoint: string): Pro
         envelope.message.payload?.status === "server_info" &&
         envelope.message.payload.features
       ) {
-        delete envelope.message.payload.features.plaionConnections;
+        delete envelope.message.payload.features[feature];
       }
       browser.send(JSON.stringify(envelope));
     });
