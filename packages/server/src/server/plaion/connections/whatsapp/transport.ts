@@ -40,6 +40,8 @@ export interface IncomingMessage {
 export type TransportEvent =
   | { type: "qr"; qr: string }
   | { type: "open"; me: WhatsAppIdentity }
+  /** The link dropped and is being opened again. `open` follows when it is back. */
+  | { type: "reconnecting" }
   | { type: "closed"; loggedOut: boolean; reason: string }
   | { type: "message"; message: IncomingMessage };
 
@@ -154,6 +156,7 @@ export const startBaileysTransport: StartTransport = async ({ authDir, logger, o
         onEvent({ type: "closed", loggedOut: false, reason: "The code was not scanned in time" });
         return;
       }
+      onEvent({ type: "reconnecting" });
       retry = setTimeout(
         connect,
         code === DisconnectReason.restartRequired ? 0 : RECONNECT_DELAY_MS,

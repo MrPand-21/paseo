@@ -269,7 +269,9 @@ import type { PlaionCommitRecapRequest } from "@getpaseo/protocol/plaion/ai";
 import { createOpenAiClient, readOpenAiConfig } from "./plaion/ai/openai-client.js";
 import { answerCommitRecapRequest } from "./plaion/commit-recap.js";
 import {
+  answerConnectionsActivityRequest,
   answerConnectionsListRequest,
+  answerConnectionsSendRequest,
   answerConnectionsUpdateRequest,
 } from "./plaion/connections/registry.js";
 import {
@@ -4076,6 +4078,15 @@ export class Session {
     }
     if (msg.type === "plaion.connections.update.request") {
       return answerConnectionsUpdateRequest(msg).then((response) =>
+        this.emitForSource(response, source),
+      );
+    }
+    if (msg.type === "plaion.connections.activity.request") {
+      this.emitForSource(answerConnectionsActivityRequest(msg), source);
+      return Promise.resolve();
+    }
+    if (msg.type === "plaion.connections.send.request") {
+      return answerConnectionsSendRequest(msg).then((response) =>
         this.emitForSource(response, source),
       );
     }

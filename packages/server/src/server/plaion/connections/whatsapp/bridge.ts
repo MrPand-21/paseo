@@ -2,7 +2,11 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import QRCode from "qrcode";
 import type { Logger } from "pino";
-import type { PlaionConnection } from "@getpaseo/protocol/plaion/connections";
+import type {
+  PlaionConnection,
+  PlaionConnectionPickedAgent,
+} from "@getpaseo/protocol/plaion/connections";
+import { ActivityStore, type ActivityEvent, type ActivityKind } from "./activity.js";
 import { DEFAULT_UPDATES_MINUTES, WhatsAppChat, type AgentEvent, type AgentPort } from "./chat.js";
 import { hasLink } from "./link-files.js";
 import type {
@@ -18,10 +22,10 @@ import type {
  * agents, and passes allowed messages to the chat.
  */
 
-export type WhatsAppState = Pick<PlaionConnection, "status" | "detail" | "qr" | "allowed">;
+export type WhatsAppState = Omit<PlaionConnection, "id" | "type" | "label">;
 
 export interface WhatsAppBridgeOptions {
-  /** Holds the link's keys (`auth/`) and its settings (`config.json`). */
+  /** Holds the link's keys (`auth/`), its settings (`config.json`) and `activity.json`. */
   dir: string;
   logger: Logger;
   startTransport: StartTransport;
@@ -35,6 +39,9 @@ const REPLY_MARK = "\u200B";
 const MIN_NUMBER_DIGITS = 6;
 const CLOCK_SLACK_SECONDS = 10;
 const TICK_MS = 60_000;
+const MAX_UPDATES_MINUTES = 24 * 60;
+const MAX_SENT_CHARS = 4000;
+const PHONE_SUFFIX = "@s.whatsapp.net";
 
 export function digitsOf(value: string): string {
   return value.split("@")[0]?.split(":")[0]?.replace(/\D/g, "") ?? "";
@@ -55,7 +62,7 @@ export function isAllowedSender(
     return message.senders.some((jid) => jid === me.phone || (me.lid !== null && jid === me.lid));
   }
   return message.senders.some(
-    (jid) => jid.endsWith("@s.whatsapp.net") && allowed.includes(digitsOf(jid)),
+    (jid) => jid.endsWith(PHONE_SUFFIX) && allowed.includes(digitsOf(jid)),
   );
 }
 
@@ -70,13 +77,27 @@ export class WhatsAppBridge {
   private connectedAt = 0;
   private updatesMinutes = DEFAULT_UPDATES_MINUTES;
   private ticker: ReturnType<typeof setInterval> | null = null;
+  /** False from the moment the link drops until WhatsApp takes it back. */
+  private online = false;
+  /** The number behind each chat that is not the owner's own. Some chats go by a private id. */
+  private readonly chatNumbers = new Map<string, string>();
+  private readonly activity: ActivityStore;
 
-  constructor(private readonly options: WhatsAppBridgeOptions) {}
+  constructor(private readonly options: WhatsAppBridgeOptions) {
+    this.activity = new ActivityStore({
+      file: path.join(options.dir, "activity.json"),
+      now: options.now,
+      onSaveError: (err) => {
+        options.logger.warn({ err }, "WhatsApp bridge could not save its activity");
+      },
+    });
+  }
 
   attachAgents(agents: AgentPort): void {
-    this.chat = new WhatsAppChat(agents, (chat, text) => this.send(chat, text), {
+    this.chat = new WhatsAppChat(agents, (chat, text, kind) => this.send(chat, text, kind), {
       updatesMinutes: this.updatesMinutes,
       now: this.options.now,
+      onDeed: (kind, agentTitle) => this.activity.record({ kind, agentTitle, trusted: true }),
       onUpdatesChange: (minutes) => {
         this.updatesMinutes = minutes;
         this.saveConfig().catch((err: unknown) => {
@@ -106,12 +127,34 @@ export class WhatsAppBridge {
       ...(this.detail ? { detail: this.detail } : {}),
       ...(this.qr ? { qr: this.qr } : {}),
       allowed: this.allowed,
+      ...(this.status === "linked" && this.me
+        ? {
+            stats: {
+              ...this.activity.stats(),
+              number: digitsOf(this.me.phone),
+              online: this.online,
+            },
+            updatesMinutes: this.updatesMinutes,
+            picked: this.pickedAgents(),
+          }
+        : {}),
     };
+  }
+
+  /** Newest first. */
+  readActivity(): ActivityEvent[] {
+    return this.activity.recent();
+  }
+
+  /** Resolves once the activity recorded so far is on disk. */
+  flushActivity(): Promise<void> {
+    return this.activity.flush();
   }
 
   /** Reconnects a link made earlier. A host that was never linked stays as it is. */
   async start(): Promise<void> {
     await this.readConfig();
+    await this.activity.load();
     this.chat?.setUpdatesMinutes(this.updatesMinutes);
     if (await hasLink(this.authDir)) await this.connect();
   }
@@ -132,6 +175,31 @@ export class WhatsAppBridge {
   async setAllowed(numbers: readonly string[]): Promise<void> {
     this.allowed = normalizeAllowed(numbers);
     await this.saveConfig();
+  }
+
+  async setUpdatesMinutes(minutes: number): Promise<void> {
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > MAX_UPDATES_MINUTES) {
+      throw new Error("Updates take a whole number of minutes, up to a day");
+    }
+    this.updatesMinutes = minutes;
+    this.chat?.setUpdatesMinutes(minutes);
+    await this.saveConfig();
+  }
+
+  /** Sends what the owner wrote in the app: to their own chat, or to an allowed number. */
+  async sendFromApp(text: string, to?: string): Promise<void> {
+    const body = text.trim();
+    if (!body) throw new Error("Write a message first");
+    if (body.length > MAX_SENT_CHARS) throw new Error("The message is too long");
+    if (this.status !== "linked" || !this.me) throw new Error("WhatsApp is not linked");
+    if (!this.online || !this.transport) throw new Error("WhatsApp is reconnecting");
+    const number = to === undefined ? null : digitsOf(to);
+    if (number !== null && !this.allowed.includes(number)) {
+      throw new Error("This number is not on the allowed list");
+    }
+    const chat = number === null ? this.me.phone : `${number}${PHONE_SUFFIX}`;
+    await this.transport.send(chat, `${REPLY_MARK}${body}`);
+    this.activity.record({ kind: "message_out", text: body, trusted: true });
   }
 
   dispose(): void {
@@ -200,6 +268,9 @@ export class WhatsAppBridge {
     this.detail = detail;
     this.qr = undefined;
     this.me = null;
+    this.online = false;
+    this.chatNumbers.clear();
+    this.activity.clear();
     await rm(this.authDir, { recursive: true, force: true });
   }
 
@@ -213,12 +284,17 @@ export class WhatsAppBridge {
       }
       case "open":
         this.me = event.me;
+        this.online = true;
+        this.activity.markLinked();
         this.status = "linked";
         this.qr = undefined;
         this.detail = `+${digitsOf(event.me.phone)}`;
         // The owner's chat with themselves hears about agents before it has written anything.
         this.chat?.addChat(event.me.phone);
         this.connectedAt = this.nowSeconds();
+        return;
+      case "reconnecting":
+        this.online = false;
         return;
       case "closed":
         this.transport = null;
@@ -237,13 +313,46 @@ export class WhatsAppBridge {
     if (!isAllowedSender(message, this.me, this.allowed)) {
       // No number is logged: the account's other chats are none of the log's business.
       this.options.logger.debug("WhatsApp bridge ignored a sender that is not allowed");
+      // What the owner writes to other people is not a sender to ignore.
+      if (!message.fromMe) this.activity.record({ kind: "sender_ignored", trusted: false });
       return;
     }
+    if (!message.fromMe) {
+      const phone = message.senders.find((jid) => jid.endsWith(PHONE_SUFFIX));
+      if (phone) this.chatNumbers.set(message.chat, digitsOf(phone));
+    }
+    this.activity.record({ kind: "message_in", text: message.text, trusted: true });
     await this.chat.handleMessage(message.chat, message.text);
   }
 
-  private async send(chat: string, text: string): Promise<void> {
-    await this.transport?.send(chat, `${REPLY_MARK}${text}`);
+  private async send(chat: string, text: string, kind: ActivityKind = "reply_out"): Promise<void> {
+    if (!this.transport) return;
+    await this.transport.send(chat, `${REPLY_MARK}${text}`);
+    this.activity.record({ kind, text, trusted: this.isTrustedChat(chat) });
+  }
+
+  private isOwnChat(chat: string): boolean {
+    return this.me !== null && (chat === this.me.phone || chat === this.me.lid);
+  }
+
+  /** A chat whose number has left the list still hears from the agents; its words are not kept. */
+  private isTrustedChat(chat: string): boolean {
+    if (this.isOwnChat(chat)) return true;
+    const number = this.chatNumbers.get(chat);
+    return number !== undefined && this.allowed.includes(number);
+  }
+
+  /** The owner's chat can go by two addresses; it is listed once. */
+  private pickedAgents(): PlaionConnectionPickedAgent[] {
+    const picked = this.chat?.pickedAgents() ?? [];
+    const own = picked.filter((one) => this.isOwnChat(one.chat));
+    const ownTitle = own.find((one) => one.agentTitle)?.agentTitle;
+    const others = picked.flatMap((one) => {
+      const number = this.chatNumbers.get(one.chat);
+      if (number === undefined || !this.allowed.includes(number)) return [];
+      return [{ number, ...(one.agentTitle ? { agentTitle: one.agentTitle } : {}) }];
+    });
+    return [...(own.length > 0 ? [ownTitle ? { agentTitle: ownTitle } : {}] : []), ...others];
   }
 
   private nowSeconds(): number {

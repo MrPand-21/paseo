@@ -6914,11 +6914,32 @@ export class DaemonClientCore {
   /** Send only to a host that advertises `server_info.features.plaionConnections`. */
   async updatePlaionConnection(input: {
     connectionId: string;
-    action: "link" | "unlink" | "set_allowed";
+    action: "link" | "unlink" | "set_allowed" | "set_updates";
     allowed?: string[];
+    updatesMinutes?: number;
   }): Promise<CorrelatedResponsePayload<"plaion.connections.update.response">> {
     return this.sendNamespacedCorrelatedSessionRequest<"plaion.connections.update.response">({
       message: { type: "plaion.connections.update.request", ...input },
+    });
+  }
+
+  /** Send only for a connection that reports `stats`. */
+  async fetchPlaionConnectionActivity(input: {
+    connectionId: string;
+  }): Promise<CorrelatedResponsePayload<"plaion.connections.activity.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"plaion.connections.activity.response">({
+      message: { type: "plaion.connections.activity.request", ...input },
+    });
+  }
+
+  /** Send only for a connection that reports `stats`. */
+  async sendPlaionConnectionMessage(input: {
+    connectionId: string;
+    text: string;
+    to?: string;
+  }): Promise<CorrelatedResponsePayload<"plaion.connections.send.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"plaion.connections.send.response">({
+      message: { type: "plaion.connections.send.request", ...input },
     });
   }
 
