@@ -6922,6 +6922,23 @@ export class DaemonClientCore {
     });
   }
 
+  /** Send only to a host that advertises `server_info.features.plaionProviderRotation`. */
+  async getPlaionRotation(): Promise<CorrelatedResponsePayload<"plaion.rotation.get.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"plaion.rotation.get.response">({
+      message: { type: "plaion.rotation.get.request" },
+    });
+  }
+
+  /** Send only to a host that advertises `server_info.features.plaionProviderRotation`. */
+  async setPlaionRotation(input: {
+    enabled?: boolean;
+    account?: { provider: string; excluded: boolean };
+  }): Promise<CorrelatedResponsePayload<"plaion.rotation.set.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"plaion.rotation.set.response">({
+      message: { type: "plaion.rotation.set.request", ...input },
+    });
+  }
+
   /** Send only to a host that advertises `server_info.features.plaionFileMove`. */
   async movePlaionFileEntry(input: {
     cwd: string;

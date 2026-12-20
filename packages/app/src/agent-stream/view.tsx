@@ -131,6 +131,7 @@ import { useStreamHistoryWindow } from "./use-stream-history-window";
 import { PluginTimelineItemView, useInstalledTimelineTransform } from "@/plugins/timeline";
 import { PluginChatFooterItems, useInsidePluginChatFooter } from "@/plugins/chat-footer-items";
 import { useInstalledPlugins } from "@/plugins/registry";
+import { getNotificationMessage } from "@/components/message-provider-switch-label";
 
 function renderLiveAuxiliaryNode(input: {
   pendingPermissions: ReactNode;
@@ -1032,7 +1033,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
             return <TurnSummaryLine item={item} onExpandedChange={setTurnExpanded} />;
 
           case "notification":
-            return <Notification level={item.level} message={item.message} />;
+            return <Notification level={item.level} message={getNotificationMessage(item)} />;
 
           case "todo_list":
             return <TodoListCard items={item.items} activity={item.activity} />;

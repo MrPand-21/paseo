@@ -1,5 +1,6 @@
 import { type TranslationResources } from "./en";
 import { connections } from "./connections";
+import { rotation } from "./rotation";
 import { mcpServer } from "./mcp-server";
 import { pluginSettings } from "./plugin-settings";
 
@@ -569,6 +570,7 @@ export const zhCN: TranslationResources = {
       limitWeeklyModel: "模型每周限额",
       limitUsage: "用量限额",
       limitResets: "{{limit}}，{{time}} 重置",
+      waitingForReset: "正在等待 {{account}} 的用量于 {{time}} 重置",
     },
     compaction: {
       loading: "正在压缩...",
@@ -4208,4 +4210,5 @@ export const zhCN: TranslationResources = {
   },
   mcpServer: mcpServer["zh-CN"],
   connections: connections["zh-CN"],
+  rotation: rotation["zh-CN"],
 };

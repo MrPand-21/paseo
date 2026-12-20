@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   decideRotation,
+  decideWake,
   holdForLimit,
   pickStartAccount,
   type Candidate,
@@ -333,5 +334,76 @@ describe("holdForLimit", () => {
     expect(holdFor(null)).toEqual(hour);
     expect(holdFor([fiveHour(40), weekly(40)])).toEqual(hour);
     expect(holdFor([{ kind: "five_hour", usedPercent: 100 }])).toEqual(hour);
+  });
+});
+
+describe("decideWake", () => {
+  const LATER = new Date(NOW.getTime() + 4 * 3_600_000);
+  const wake = (candidates: Candidate[], options: { awaited?: string; now?: Date } = {}) =>
+    decideWake({
+      failed: "claude",
+      awaited: options.awaited ?? "claude-b",
+      model: "claude-opus-5-5",
+      candidates,
+      now: options.now ?? LATER,
+      capPercent: 95,
+    });
+
+  it("continues on the awaited account once its window has reset", () => {
+    expect(wake([FAILED, account("claude-b", { usage: [fiveHour(100, 3)] })])).toEqual({
+      kind: "continue",
+      on: "claude-b",
+    });
+  });
+
+  it("prefers the awaited account over another one with room", () => {
+    expect(
+      wake([FAILED, account("claude-b"), account("claude-c")], { awaited: "claude-c" }),
+    ).toEqual({ kind: "continue", on: "claude-c" });
+  });
+
+  it("stays on its own account when the awaited one is still full and its own has room", () => {
+    expect(
+      wake([FAILED, account("claude-b", { usage: [fiveHour(100, 9)] }), account("claude-c")]),
+    ).toEqual({ kind: "continue", on: "claude" });
+  });
+
+  it("takes another account with room when the awaited one and its own are still full", () => {
+    expect(
+      wake([
+        account("claude", { usage: [fiveHour(100, 9)] }),
+        account("claude-b", { usage: [fiveHour(100, 9)] }),
+        account("claude-c"),
+      ]),
+    ).toEqual({ kind: "continue", on: "claude-c" });
+  });
+
+  it("stays on its own account without a usage reading once its hold has ended", () => {
+    const own = account("claude", { usage: null, hold: hold("claude", 3) });
+    expect(wake([own, account("claude-b", { usage: null })], { awaited: "claude" })).toEqual({
+      kind: "continue",
+      on: "claude",
+    });
+  });
+
+  it("does not move to another account without a usage reading", () => {
+    const own = account("claude", { usage: [fiveHour(100, 9)] });
+    expect(wake([own, account("claude-b", { usage: null })])).toEqual({
+      kind: "exhausted",
+      firstFree: { provider: "claude", at: at(9) },
+    });
+  });
+
+  it("names the new first free account when readings changed and none has room", () => {
+    expect(
+      wake([
+        account("claude", { usage: [fiveHour(100, 9)] }),
+        account("claude-b", { usage: [fiveHour(100, 6)] }),
+      ]),
+    ).toEqual({ kind: "exhausted", firstFree: { provider: "claude-b", at: at(6) } });
+  });
+
+  it("is off for an agent whose account is no longer known", () => {
+    expect(wake([account("claude-b")])).toEqual({ kind: "off", reason: "unknown_provider" });
   });
 });

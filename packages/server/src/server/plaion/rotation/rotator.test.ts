@@ -9,12 +9,15 @@ import {
   continuePrompt,
   createRotator,
   describeTime,
+  MAX_WAITS,
   type AgentRotation,
   type RotationAccount,
   type RotationEvent,
   type RotationMove,
+  type RotationResume,
   type RotationSettings,
 } from "./rotator.js";
+import { createWaitStore, waitsFilePath } from "./waits.js";
 
 const NOW = new Date("2026-12-19T18:00:00.000Z");
 const at = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000).toISOString();
@@ -32,6 +35,9 @@ describe("advanceRotation", () => {
   const rotating: AgentRotation = { phase: "rotating", from: "a" };
   const continued: AgentRotation = { phase: "continued", from: "a", to: "b" };
   const exhausted: AgentRotation = { phase: "exhausted" };
+  const waiting: AgentRotation = { phase: "waiting", on: "b", until: at(3), attempt: 1 };
+  const waking: AgentRotation = { phase: "waking", from: "a", attempt: 1 };
+  const waitStarted: RotationEvent = { type: "wait_started", on: "b", until: at(3) };
   const cases: Array<[string, AgentRotation, RotationEvent, AgentRotation]> = [
     ["a limit failure starts a rotation", idle, { type: "limit_failed", provider: "a" }, rotating],
     [
@@ -41,12 +47,30 @@ describe("advanceRotation", () => {
       rotating,
     ],
     ["the move continues the agent", rotating, { type: "moved", to: "b" }, continued],
+    ["no account with a known reset ends the rotation", rotating, { type: "exhausted" }, exhausted],
+    ["a rotation with no free account waits for the first reset", rotating, waitStarted, waiting],
+    ["a wait saved before a restart is taken up again", idle, waitStarted, waiting],
+    ["the wait's time coming starts the wake", waiting, { type: "woke", from: "a" }, waking],
+    ["a wake that finds room continues the agent", waking, { type: "moved", to: "b" }, continued],
     [
-      "no free account ends the rotation exhausted",
-      rotating,
-      { type: "exhausted", firstFree: { provider: "b", at: at(3) } },
-      { phase: "exhausted", firstFree: { provider: "b", at: at(3) } },
+      "a wake that finds no room waits again and counts it",
+      waking,
+      { type: "wait_started", on: "c", until: at(5) },
+      { phase: "waiting", on: "c", until: at(5), attempt: 2 },
     ],
+    ["the user acting ends a wait", waiting, { type: "cancelled" }, idle],
+    ["the user acting ends a wake under way", waking, { type: "cancelled" }, idle],
+    ["a wake that cannot continue gives up", waking, { type: "gave_up" }, idle],
+    ["the user acting mid-rotation changes nothing", rotating, { type: "cancelled" }, rotating],
+    [
+      "the user acting on a continued agent changes nothing",
+      continued,
+      { type: "cancelled" },
+      continued,
+    ],
+    ["a turn ending during a wait changes nothing", waiting, { type: "turn_ended" }, waiting],
+    ["a continued agent does not start a wait", continued, waitStarted, continued],
+    ["a wake needs a wait", rotating, { type: "woke", from: "a" }, rotating],
     ["a failed move gives up", rotating, { type: "gave_up" }, idle],
     ["the continued turn ending frees the next retry", continued, { type: "turn_ended" }, idle],
     [
@@ -85,20 +109,44 @@ function createHarness(
     usage?: Record<string, UsageWindow[] | null>;
     settings?: Partial<RotationSettings>;
     move?: (move: RotationMove) => Promise<void>;
+    home?: string;
   } = {},
 ) {
-  const home = createTempDirSync("paseo-rotator-");
-  onTestFinished(() => removeTempDirSync(home));
+  const home = options.home ?? createTempDirSync("paseo-rotator-");
+  if (!options.home) onTestFinished(() => removeTempDirSync(home));
   const holds = createHoldStore({ file: holdsFilePath(home) });
+  const waits = createWaitStore({ file: waitsFilePath(home) });
   const moves: RotationMove[] = [];
+  const resumes: RotationResume[] = [];
+  const announced: Array<{ agentId: string; message: string; cause: unknown }> = [];
   const published: Array<{ agentId: string; notice: string }> = [];
   const usageRequests: string[][] = [];
   const usage = options.usage ?? { claude: FULL, "claude-b": ROOM, "claude-c": ROOM };
+  const clock = { now: NOW };
+  const agents = new Map<string, string | null>();
+  const timers: Array<{ at: Date; run: () => void; cancelled: boolean }> = [];
+  const settings = { enabled: true, exclude: [], capPercent: 95, ...options.settings };
   const rotator = createRotator({
     logger: createTestLogger(),
-    now: () => NOW,
+    now: () => clock.now,
     timeZone: "UTC",
-    settings: async () => ({ enabled: true, exclude: [], capPercent: 95, ...options.settings }),
+    settings: async () => settings,
+    waits,
+    schedule: (when, run) => {
+      const timer = { at: when, run, cancelled: false };
+      timers.push(timer);
+      return () => {
+        timer.cancelled = true;
+      };
+    },
+    agentProvider: async (agentId) => (agents.has(agentId) ? agents.get(agentId)! : "claude"),
+    announceWait: async (agentId, message, cause) => {
+      announced.push({ agentId, message, cause });
+    },
+    resume: async (resume) => {
+      resumes.push(resume);
+      resume.onContinued();
+    },
     accounts: () =>
       options.accounts ?? [
         { provider: "claude", base: "claude", enabled: true, label: "Claude" },
@@ -122,12 +170,44 @@ function createHarness(
       published.push({ agentId, notice });
     },
   });
-  const settle = async (verdict: TurnFailureVerdict) => {
-    if (verdict.kind === "take_over") verdict.start();
-    await new Promise((resolve) => setImmediate(resolve));
+  const settle = async (verdict?: TurnFailureVerdict) => {
+    if (verdict?.kind === "take_over") verdict.start();
+    await new Promise((resolve) => setTimeout(resolve, 20));
   };
-  return { rotator, holds, moves, published, usageRequests, settle };
+  /** Moves the clock to the pending wake and runs it. */
+  const fireWake = async () => {
+    const timer = timers.findLast((entry) => !entry.cancelled)!;
+    timer.cancelled = true;
+    clock.now = timer.at;
+    timer.run();
+    await settle();
+  };
+  const pendingWakes = () => timers.filter((entry) => !entry.cancelled).map((entry) => entry.at);
+  return {
+    rotator,
+    holds,
+    waits,
+    moves,
+    resumes,
+    announced,
+    published,
+    usage,
+    usageRequests,
+    settings,
+    agents,
+    clock,
+    home,
+    settle,
+    fireWake,
+    pendingWakes,
+  };
 }
+
+const SPENT = {
+  claude: FULL,
+  "claude-b": [{ kind: "five_hour" as const, usedPercent: 100, resetsAt: at(2) }],
+  "claude-c": null,
+};
 
 describe("rotator", () => {
   it("leaves a failure that is not a usage limit alone", async () => {
@@ -244,24 +324,17 @@ describe("rotator", () => {
     expect(rotator.phaseOf("agent-1")).toEqual({ phase: "idle" });
   });
 
-  it("publishes the failure with the account that frees first when every account is spent", async () => {
-    const { rotator, moves } = createHarness({
-      usage: {
-        claude: FULL,
-        "claude-b": [{ kind: "five_hour", usedPercent: 100, resetsAt: at(2) }],
-        "claude-c": null,
-      },
+  it("waits out its own one-hour hold and tries again when no reading says when a limit resets", async () => {
+    const { rotator, moves, resumes, pendingWakes, settle, fireWake } = createHarness({
+      usage: { claude: null, "claude-b": null, "claude-c": null },
     });
 
-    expect(await rotator.onTurnFailed(limitFailure("agent-1", "claude"))).toEqual({
-      kind: "publish",
-      notice: "No other account is free right now. Claude B frees first, at 20:00.",
-    });
+    await settle(await rotator.onTurnFailed(limitFailure("agent-1", "claude")));
+
+    expect(pendingWakes()).toEqual([new Date(Date.parse(at(1)) + 60_000)]);
+    await fireWake();
     expect(moves).toEqual([]);
-    expect(rotator.phaseOf("agent-1")).toEqual({
-      phase: "exhausted",
-      firstFree: { provider: "claude-b", at: at(2) },
-    });
+    expect(resumes.map((resume) => resume.agentId)).toEqual(["agent-1"]);
   });
 
   it("does not rotate a second time when the continued turn hits a limit too", async () => {
@@ -313,6 +386,221 @@ describe("rotator", () => {
     const again = await rotator.onTurnFailed(limitFailure("agent-1", "claude"));
     expect(again.kind).toBe("take_over");
     await settle(again);
+  });
+});
+
+describe("an agent with every account spent", () => {
+  it("waits for the first reset plus a minute, saves the wait, and says what it waits for", async () => {
+    const { rotator, waits, announced, published, pendingWakes, settle } = createHarness({
+      usage: SPENT,
+    });
+
+    const verdict = await rotator.onTurnFailed(limitFailure("agent-1", "claude"));
+    expect(verdict.kind).toBe("take_over");
+    await settle(verdict);
+
+    const until = new Date(Date.parse(at(2)) + 60_000);
+    expect(rotator.phaseOf("agent-1")).toEqual({
+      phase: "waiting",
+      on: "claude-b",
+      until: until.toISOString(),
+      attempt: 1,
+    });
+    expect(pendingWakes()).toEqual([until]);
+    expect(await waits.all()).toEqual([
+      {
+        agentId: "agent-1",
+        provider: "claude-b",
+        until: until.toISOString(),
+        model: "claude-opus-5-5",
+      },
+    ]);
+    expect(announced).toEqual([
+      {
+        agentId: "agent-1",
+        message: "Waiting for usage reset at 20:00 on Claude B",
+        cause: { kind: "usage_wait", resetsAt: at(2), account: "Claude B" },
+      },
+    ]);
+    expect(published).toEqual([]);
+  });
+
+  it("continues on the awaited account when the wake fires, and forgets the wait", async () => {
+    const { rotator, waits, moves, resumes, settle, fireWake } = createHarness({ usage: SPENT });
+    await settle(await rotator.onTurnFailed(limitFailure("agent-1", "claude")));
+
+    await fireWake();
+
+    expect(moves.map((move) => `${move.agentId}->${move.to}`)).toEqual(["agent-1->claude-b"]);
+    expect(moves[0]!.cause).toEqual({ kind: "usage_limit", window: "five_hour", resetsAt: at(3) });
+    expect(resumes).toEqual([]);
+    expect(await waits.all()).toEqual([]);
+    expect(rotator.phaseOf("agent-1")).toEqual({
+      phase: "continued",
+      from: "claude",
+      to: "claude-b",
+    });
+  });
+
+  it("continues with a plain turn when its own account frees first", async () => {
+    const { rotator, moves, resumes, settle, fireWake } = createHarness({
+      usage: {
+        claude: [{ kind: "five_hour", usedPercent: 100, resetsAt: at(1) }],
+        "claude-b": [{ kind: "weekly", usedPercent: 100, resetsAt: at(40) }],
+        "claude-c": null,
+      },
+    });
+    await settle(await rotator.onTurnFailed(limitFailure("agent-1", "claude")));
+    expect(rotator.phaseOf("agent-1")).toMatchObject({ phase: "waiting", on: "claude" });
+
+    await fireWake();
+
+    expect(moves).toEqual([]);
+    expect(resumes.map((resume) => resume.agentId)).toEqual(["agent-1"]);
+    expect(resumes[0]!.prompt).toContain("The limit has reset. Continue where you left off.");
+    expect(rotator.phaseOf("agent-1")).toEqual({
+      phase: "continued",
+      from: "claude",
+      to: "claude",
+    });
+  });
+
+  it("sends nothing once the user has acted, and drops the saved wait", async () => {
+    const { rotator, waits, moves, resumes, published, pendingWakes, settle } = createHarness({
+      usage: SPENT,
+    });
+    await settle(await rotator.onTurnFailed(limitFailure("agent-1", "claude")));
+
+    rotator.onUserActed("agent-1");
+    await settle();
+
+    expect(rotator.phaseOf("agent-1")).toEqual({ phase: "idle" });
+    expect(pendingWakes()).toEqual([]);
+    expect(await waits.all()).toEqual([]);
+    expect([moves, resumes, published]).toEqual([[], [], []]);
+  });
+
+  it("waits again for the new first reset when the wake finds no room", async () => {
+    const { rotator, usage, announced, moves, pendingWakes, settle, fireWake } = createHarness({
+      usage: { ...SPENT },
+    });
+    await settle(await rotator.onTurnFailed(limitFailure("agent-1", "claude")));
+    usage["claude-b"] = [{ kind: "five_hour", usedPercent: 100, resetsAt: at(6) }];
+
+    await fireWake();
+
+    expect(moves).toEqual([]);
+    // Claude's own five-hour window, full until the third hour, now frees before Claude B.
+    expect(rotator.phaseOf("agent-1")).toMatchObject({
+      phase: "waiting",
+      on: "claude",
+      attempt: 2,
+    });
+    expect(pendingWakes()).toEqual([new Date(Date.parse(at(3)) + 60_000)]);
+    expect(announced.map((line) => line.message)).toEqual([
+      "Waiting for usage reset at 20:00 on Claude B",
+      "Waiting for usage reset at 21:00 on Claude",
+    ]);
+  });
+
+  it(`publishes the failure after ${MAX_WAITS} waits found no room`, async () => {
+    const harness = createHarness({ usage: { ...SPENT } });
+    const { rotator, usage, published, waits, settle, fireWake } = harness;
+    await settle(await rotator.onTurnFailed(limitFailure("agent-1", "claude")));
+
+    for (let wake = 1; wake <= MAX_WAITS; wake += 1) {
+      const next = new Date(harness.clock.now.getTime() + 5 * 3_600_000).toISOString();
+      usage.claude = [{ kind: "five_hour", usedPercent: 100, resetsAt: next }];
+      usage["claude-b"] = [{ kind: "five_hour", usedPercent: 100, resetsAt: next }];
+      rotator.observeUsage("agent-1", usage.claude);
+      await harness.holds.place(
+        { provider: "claude", until: next, window: "five_hour", source: "rotation" },
+        harness.clock.now,
+      );
+      expect(published).toEqual([]);
+      await fireWake();
+    }
+
+    expect(published).toHaveLength(1);
+    expect(published[0]!.notice).toMatch(/^No other account is free right now\. Claude/);
+    expect(rotator.phaseOf("agent-1")).toEqual({ phase: "idle" });
+    expect(await waits.all()).toEqual([]);
+  });
+
+  it("drops the wait of an agent that was archived or deleted meanwhile", async () => {
+    const { rotator, agents, waits, moves, published, settle, fireWake } = createHarness({
+      usage: SPENT,
+    });
+    await settle(await rotator.onTurnFailed(limitFailure("agent-1", "claude")));
+    agents.set("agent-1", null);
+
+    await fireWake();
+
+    expect([moves, published, await waits.all()]).toEqual([[], [], []]);
+    expect(rotator.phaseOf("agent-1")).toEqual({ phase: "idle" });
+  });
+
+  it("stops with the failure when rotation was turned off during the wait", async () => {
+    const { rotator, settings, moves, published, settle, fireWake } = createHarness({
+      usage: SPENT,
+    });
+    await settle(await rotator.onTurnFailed(limitFailure("agent-1", "claude")));
+    settings.enabled = false;
+
+    await fireWake();
+
+    expect(moves).toEqual([]);
+    expect(published).toEqual([
+      {
+        agentId: "agent-1",
+        notice: "Account rotation is off for Claude, so the agent stops at its usage limit.",
+      },
+    ]);
+  });
+
+  it("takes a saved wait up again after a restart and continues the agent at its time", async () => {
+    const first = createHarness({ usage: SPENT });
+    await first.settle(await first.rotator.onTurnFailed(limitFailure("agent-1", "claude")));
+    const until = new Date(Date.parse(at(2)) + 60_000);
+
+    const restarted = createHarness({ usage: SPENT, home: first.home });
+    await restarted.rotator.restore();
+
+    expect(restarted.rotator.phaseOf("agent-1")).toEqual({
+      phase: "waiting",
+      on: "claude-b",
+      until: until.toISOString(),
+      attempt: 1,
+    });
+    expect(restarted.pendingWakes()).toEqual([until]);
+    await restarted.fireWake();
+    expect(restarted.moves.map((move) => move.to)).toEqual(["claude-b"]);
+    expect(await restarted.waits.all()).toEqual([]);
+  });
+
+  it("gives the daemon a moment to come up before a wake that is already due", async () => {
+    const first = createHarness({ usage: SPENT });
+    await first.settle(await first.rotator.onTurnFailed(limitFailure("agent-1", "claude")));
+
+    const restarted = createHarness({ usage: SPENT, home: first.home });
+    restarted.clock.now = new Date(Date.parse(at(8)));
+    await restarted.rotator.restore();
+
+    expect(restarted.pendingWakes()).toEqual([new Date(Date.parse(at(8)) + 10_000)]);
+  });
+
+  it("does not wait a second time for the turn a wait continued", async () => {
+    const { rotator, usage, pendingWakes, settle, fireWake } = createHarness({
+      usage: { ...SPENT },
+    });
+    await settle(await rotator.onTurnFailed(limitFailure("agent-1", "claude")));
+    await fireWake();
+    usage["claude-b"] = [{ kind: "five_hour", usedPercent: 100, resetsAt: at(9) }];
+
+    const verdict = await rotator.onTurnFailed(limitFailure("agent-1", "claude-b"));
+
+    expect(verdict.kind).toBe("publish");
+    expect(pendingWakes()).toEqual([]);
   });
 });
 

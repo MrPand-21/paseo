@@ -1,5 +1,6 @@
 import type { Logger } from "pino";
 import type { AgentManager } from "../../agent/agent-manager.js";
+import type { AgentStorage } from "../../agent/agent-storage.js";
 import type { ProviderSnapshotManager } from "../../agent/provider-snapshot-manager.js";
 import {
   MOCK_LOAD_TEST_PROVIDER_ID,
@@ -8,19 +9,26 @@ import {
 import { loadPersistedConfigAsync } from "../../persisted-config.js";
 import type { PluginService } from "../../plugins/index.js";
 import { wireProviderRotation } from "./index.js";
+import type { RotatorDeps } from "./rotator.js";
+import { setRotationSettingsHost, type RotationSettingsHost } from "./settings.js";
 import { readingFromReports, toUsageWindows } from "./usage.js";
 
 // A first usage fetch for a login nobody has looked at yet takes a few seconds. Waiting for it
 // costs less than publishing a failure rotation could have absorbed.
 const USAGE_WAIT_MS = 8000;
+// Settings show the readings the daemon already has.
+const SETTINGS_USAGE_WAIT_MS = 300;
 
 export interface DaemonProviderRotation {
   agentManager: AgentManager;
+  agentStorage: AgentStorage;
   logger: Logger;
   paseoHome: string;
   providerSnapshotManager: ProviderSnapshotManager;
   pluginRuntime: Pick<PluginService, "resolveTargetUsageReports">;
   usageEnabled: () => boolean;
+  /** Saves a change to `agents.rotation`. */
+  updateSettings: RotationSettingsHost["update"];
 }
 
 /** Wires account rotation to the daemon's providers, usage reports and saved config. */
@@ -37,26 +45,24 @@ export function wireDaemonProviderRotation(daemon: DaemonProviderRotation): Daem
     providerSnapshotManager.getAgentManagerProviderState().providerDefinitions[provider]
       ?.derivedFromProviderId ?? provider;
 
-  const { rotator, dispose } = wireProviderRotation({
-    agentManager: daemon.agentManager,
-    logger,
-    paseoHome: daemon.paseoHome,
-    settings: async () =>
-      (await loadPersistedConfigAsync(daemon.paseoHome, logger)).agents?.rotation,
-    accounts: () =>
-      Object.entries(
-        providerSnapshotManager.getAgentManagerProviderState().providerDefinitions,
-      ).flatMap(([provider, definition]) =>
-        definition
-          ? {
-              provider,
-              base: definition.derivedFromProviderId ?? provider,
-              enabled: definition.enabled,
-              label: providerSnapshotManager.getProviderLabel(provider),
-            }
-          : [],
-      ),
-    usage: async (targets) => {
+  const settings = async () =>
+    (await loadPersistedConfigAsync(daemon.paseoHome, logger)).agents?.rotation;
+  const accounts = () =>
+    Object.entries(
+      providerSnapshotManager.getAgentManagerProviderState().providerDefinitions,
+    ).flatMap(([provider, definition]) =>
+      definition
+        ? {
+            provider,
+            base: definition.derivedFromProviderId ?? provider,
+            enabled: definition.enabled,
+            label: providerSnapshotManager.getProviderLabel(provider),
+          }
+        : [],
+    );
+  const usageWithin =
+    (maxWaitMs: number): RotatorDeps["usage"] =>
+    async (targets) => {
       // The mock provider has no usage source; it reports a fixed low reading so rotation can be
       // driven end to end without a real login.
       if (targets.every((target) => baseOf(target.provider) === MOCK_LOAD_TEST_PROVIDER_ID)) {
@@ -74,14 +80,36 @@ export function wireDaemonProviderRotation(daemon: DaemonProviderRotation): Daem
             return null;
           }),
       );
-      const reports = await daemon.pluginRuntime.resolveTargetUsageReports(scopes, {
-        maxWaitMs: USAGE_WAIT_MS,
-      });
+      const reports = await daemon.pluginRuntime.resolveTargetUsageReports(scopes, { maxWaitMs });
       return reports.map(readingFromReports);
-    },
+    };
+
+  const { rotator, holds, waits, dispose } = wireProviderRotation({
+    agentManager: daemon.agentManager,
+    agentStorage: daemon.agentStorage,
+    logger,
+    paseoHome: daemon.paseoHome,
+    settings,
+    accounts,
+    usage: usageWithin(USAGE_WAIT_MS),
+  });
+  setRotationSettingsHost({
+    now: () => new Date(),
+    saved: settings,
+    update: daemon.updateSettings,
+    accounts,
+    usage: usageWithin(SETTINGS_USAGE_WAIT_MS),
+    holds,
+    waits,
+  });
+  rotator.restore().catch((err: unknown) => {
+    logger.warn({ err }, "Could not restore saved rotation waits");
   });
   return {
-    stop: dispose,
+    stop: () => {
+      setRotationSettingsHost(null);
+      dispose();
+    },
     pickStartAccount: (preferred, model) => rotator.pickStartAccount(preferred, model),
     labelOf: (provider) => rotator.labelOf(provider),
   };

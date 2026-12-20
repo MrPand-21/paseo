@@ -1263,11 +1263,13 @@ async function assemblePaseoDaemon({
   // Plaion fork: an agent whose turn fails at a usage limit continues on another account.
   const providerRotation = wireDaemonProviderRotation({
     agentManager,
+    agentStorage,
     logger,
     paseoHome: config.paseoHome,
     providerSnapshotManager,
     pluginRuntime,
     usageEnabled: () => daemonConfigStore.get().usage?.enabled !== false,
+    updateSettings: (change) => daemonConfigStore.updateRotation(change),
   });
 
   const whatsappBridge = new WhatsAppBridge({

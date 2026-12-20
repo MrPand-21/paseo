@@ -1,5 +1,6 @@
 import type { ProviderSwitchCause } from "@getpaseo/protocol/plaion/rotation";
 import { i18n } from "@/i18n/i18next";
+import { formatResetTime } from "@/plaion/rotation/model";
 import { formatMessageTimestamp } from "@/utils/time";
 
 export interface ProviderSwitchLabelInput {
@@ -23,6 +24,22 @@ export function getProviderSwitchLabel({ from, to, cause, now }: ProviderSwitchL
         })
       : limit;
   return i18n.t("message.providerSwitch.switchedAccount", { from, to, detail });
+}
+
+/** A notification line in the app's language when the daemon said why it wrote it. */
+export function getNotificationMessage(input: {
+  message: string;
+  cause?: ProviderSwitchCause;
+  now?: Date;
+}): string {
+  const { message, cause, now } = input;
+  if (cause?.kind !== "usage_wait" || !cause.account || !cause.resetsAt) return message;
+  const resets = new Date(cause.resetsAt);
+  if (!Number.isFinite(resets.getTime())) return message;
+  return i18n.t("message.providerSwitch.waitingForReset", {
+    time: formatResetTime(resets, now),
+    account: cause.account,
+  });
 }
 
 function limitName(window: string | undefined): string {

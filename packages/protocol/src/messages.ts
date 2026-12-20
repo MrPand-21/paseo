@@ -478,7 +478,14 @@ import {
   PlaionSearchRequestSchema,
   PlaionSearchResponseSchema,
 } from "./plaion/search.js";
-import { PlaionRotationFeatureFlags, ProviderSwitchCauseSchema } from "./plaion/rotation.js";
+import {
+  PlaionRotationFeatureFlags,
+  PlaionRotationGetRequestSchema,
+  PlaionRotationGetResponseSchema,
+  PlaionRotationSetRequestSchema,
+  PlaionRotationSetResponseSchema,
+  ProviderSwitchCauseSchema,
+} from "./plaion/rotation.js";
 import type {
   AgentCapabilityFlags,
   AgentMetric,
@@ -1018,6 +1025,8 @@ export const AgentTimelineItemPayloadSchema: z.ZodType<AgentTimelineItem, unknow
     type: z.literal("notification"),
     level: z.enum(["info", "warning", "error"]),
     message: z.string(),
+    // Plaion fork: lets the app word a line the daemon wrote, e.g. a wait for a usage reset.
+    cause: ProviderSwitchCauseSchema.optional(),
   }),
   z.object({
     type: z.literal("compaction"),
@@ -4509,6 +4518,8 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   PlaionCommitRecapRequestSchema,
   PlaionConnectionsListRequestSchema,
   PlaionConnectionsUpdateRequestSchema,
+  PlaionRotationGetRequestSchema,
+  PlaionRotationSetRequestSchema,
   PlaionSearchRequestSchema,
   ClearAgentAttentionMessageSchema,
   ClientHeartbeatMessageSchema,
@@ -9123,6 +9134,8 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   PlaionCommitRecapResponseSchema,
   PlaionConnectionsListResponseSchema,
   PlaionConnectionsUpdateResponseSchema,
+  PlaionRotationGetResponseSchema,
+  PlaionRotationSetResponseSchema,
   PlaionSearchResponseSchema,
   ListProviderModelsResponseMessageSchema,
   ListProviderModesResponseMessageSchema,

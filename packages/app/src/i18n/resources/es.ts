@@ -1,5 +1,6 @@
 import { en, type TranslationResources } from "./en";
 import { connections } from "./connections";
+import { rotation } from "./rotation";
 import { mcpServer } from "./mcp-server";
 import { pluginSettings } from "./plugin-settings";
 
@@ -575,6 +576,7 @@ export const es: TranslationResources = {
       limitWeeklyModel: "límite semanal del modelo",
       limitUsage: "límite de uso",
       limitResets: "{{limit}}, se restablece {{time}}",
+      waitingForReset: "Esperando el restablecimiento de uso a las {{time}} en {{account}}",
     },
     compaction: {
       loading: "Compactando...",
@@ -4285,4 +4287,5 @@ export const es: TranslationResources = {
   },
   mcpServer: mcpServer.es,
   connections: connections.es,
+  rotation: rotation.es,
 };

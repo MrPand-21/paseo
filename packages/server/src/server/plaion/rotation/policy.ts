@@ -71,8 +71,53 @@ export function decideRotation(question: RotationQuestion): RotationDecision {
     )[0];
   if (target) return { kind: "switch", to: target.provider };
 
-  // The failed account counts here even when excluded: the agent is on it and can go on there.
-  const waiting = [...others, failed]
+  return exhausted([...others, failed], question);
+}
+
+export type WakeDecision =
+  | { kind: "continue"; on: string }
+  | Extract<RotationDecision, { kind: "exhausted" | "off" }>;
+
+/**
+ * Where an agent that waited for a reset continues. `failed` is the account it is on and `awaited`
+ * the one it waited for, which wins when it has room. Staying on its own account moves nothing, so
+ * it comes next and needs no usage reading: no running hold and no window known to be full is
+ * enough.
+ */
+export function decideWake(question: RotationQuestion & { awaited: string }): WakeDecision {
+  const own = question.candidates.find((candidate) => candidate.provider === question.failed);
+  if (!own) return { kind: "off", reason: "unknown_provider" };
+  const others = question.candidates.filter(
+    (candidate) =>
+      candidate.base === own.base &&
+      candidate.enabled &&
+      !candidate.excluded &&
+      candidate.provider !== own.provider,
+  );
+  // The awaited account first, then the agent's own, which needs no switch.
+  const rank = (candidate: Candidate): number => {
+    if (candidate.provider === question.awaited) return 0;
+    return candidate === own ? 1 : 2;
+  };
+  const free = [
+    ...others.filter((candidate) => hasRoom(candidate, question)),
+    ...(hasRoom({ ...own, usage: own.usage ?? [] }, question) ? [own] : []),
+  ].sort(
+    (left, right) =>
+      rank(left) - rank(right) ||
+      weeklyReset(left) - weeklyReset(right) ||
+      compareIds(left.provider, right.provider),
+  )[0];
+  if (free) return { kind: "continue", on: free.provider };
+  return exhausted([...others, own], question);
+}
+
+// The failed account counts here even when excluded: the agent is on it and can go on there.
+function exhausted(
+  accounts: readonly Candidate[],
+  question: RotationQuestion,
+): Extract<RotationDecision, { kind: "exhausted" }> {
+  const waiting = accounts
     .map((candidate) => ({ provider: candidate.provider, at: freesAt(candidate, question) }))
     .filter((entry): entry is { provider: string; at: number } => entry.at !== null)
     .sort((left, right) => left.at - right.at || compareIds(left.provider, right.provider))[0];

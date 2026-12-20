@@ -1,7 +1,7 @@
 import { createTempDirSync, removeTempDirSync } from "../../../test-utils/temp-dir.js";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createTestLogger } from "../../../test-utils/test-logger.js";
 import { AgentManager } from "../../agent/agent-manager.js";
 import { startAgentRun } from "../../agent/agent-prompt.js";
@@ -25,6 +25,7 @@ import { openTestTimelineDatabase } from "../../agent/timeline/testing.js";
 import { holdsFilePath } from "./holds.js";
 import { wireProviderRotation } from "./index.js";
 import type { UsageWindow } from "./policy.js";
+import { waitsFilePath } from "./waits.js";
 
 const CAPABILITIES = {
   supportsStreaming: true,
@@ -193,6 +194,9 @@ class FakeLogin implements AgentClient {
   }
 }
 
+const B_RESETS_AT = "2026-12-19T20:00:00.000Z";
+const B_SPENT: UsageWindow[] = [{ kind: "five_hour", usedPercent: 100, resetsAt: B_RESETS_AT }];
+
 function createHarness(options: { usageOfB?: UsageWindow[] | null } = {}) {
   const usageOfB = options.usageOfB === undefined ? ROOM : options.usageOfB;
   const home = createTempDirSync("paseo-rotation-home-");
@@ -200,6 +204,9 @@ function createHarness(options: { usageOfB?: UsageWindow[] | null } = {}) {
   const cwd = createTempDirSync("paseo-rotation-cwd-");
   onTestFinished(() => removeTempDirSync(cwd));
   const logger = createTestLogger();
+  const storage = new AgentStorage(home, logger);
+  const clock = { now: NOW };
+  const wakes: Array<{ at: Date; run: () => void; cancelled: boolean }> = [];
   const timeline = createStoredAgentTimeline(openTestTimelineDatabase());
   const claude = new FakeLogin("claude");
   claude.answer = { kind: "usage_limit" };
@@ -207,7 +214,7 @@ function createHarness(options: { usageOfB?: UsageWindow[] | null } = {}) {
   const turnOutcomes: string[] = [];
   const manager = new AgentManager({
     logger,
-    registry: new AgentStorage(home, logger),
+    registry: storage,
     timeline,
     clients: { claude, "claude-b": claudeB },
     providerDefinitions: {
@@ -232,10 +239,18 @@ function createHarness(options: { usageOfB?: UsageWindow[] | null } = {}) {
   // The daemon's own listener, with the two things a test cannot have: real logins and their usage.
   const rotation = wireProviderRotation({
     agentManager: manager,
+    agentStorage: storage,
     logger,
     paseoHome: home,
-    now: () => NOW,
+    now: () => clock.now,
     timeZone: "UTC",
+    schedule: (at, run) => {
+      const wake = { at, run, cancelled: false };
+      wakes.push(wake);
+      return () => {
+        wake.cancelled = true;
+      };
+    },
     settings: async () => undefined,
     accounts: () => [
       { provider: "claude", base: "claude", enabled: true, label: "Claude" },
@@ -281,7 +296,20 @@ function createHarness(options: { usageOfB?: UsageWindow[] | null } = {}) {
     return { release };
   };
 
+  const pendingWakes = () => wakes.filter((wake) => !wake.cancelled);
+  /** Moves the clock to the pending wake and runs it, as the host's timer would. */
+  const fireWake = () => {
+    const wake = wakes.findLast((entry) => !entry.cancelled)!;
+    wake.cancelled = true;
+    clock.now = wake.at;
+    wake.run();
+  };
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+
   return {
+    pendingWakes,
+    fireWake,
+    settled,
     home,
     cwd,
     manager,
@@ -289,6 +317,7 @@ function createHarness(options: { usageOfB?: UsageWindow[] | null } = {}) {
     claude,
     claudeB,
     rotation,
+    logger,
     statuses,
     streamed,
     turnOutcomes,
@@ -361,30 +390,6 @@ describe("an agent whose turn fails at a usage limit", () => {
     expect(harness.statuses).not.toContain("error");
   });
 
-  it("is published as failed, with the account that frees first, when no login has room", async () => {
-    const harness = createHarness({
-      usageOfB: [{ kind: "five_hour", usedPercent: 100, resetsAt: "2026-12-19T20:00:00.000Z" }],
-    });
-    const { manager, timeline } = harness;
-    const agentId = randomUUID();
-    await manager.createAgent({ provider: "claude", cwd: harness.cwd }, agentId, {});
-
-    const result = await harness.sendAndWait(agentId, "Refactor the parser");
-
-    expect(result.status).toBe("error");
-    expect(manager.getAgent(agentId)?.provider).toBe("claude");
-    expect(manager.getAgent(agentId)?.lifecycle).toBe("error");
-    const rows = await timeline.readRows({ agentId });
-    expect(rows.filter((row) => row.item.type === "provider_switch")).toEqual([]);
-    expect(
-      rows.flatMap((row) => (row.item.type === "assistant_message" ? [row.item.text] : [])),
-    ).toEqual([
-      `[System Error] ${LIMIT_ERROR}\n\ncode: rate_limit\n\nNo other account is free right now. Claude B frees first, at 20:00.`,
-    ]);
-    expect(harness.turnOutcomes).toEqual(["failed"]);
-    expect(harness.streamed.filter((event) => event.type === "turn_failed")).toHaveLength(1);
-  });
-
   it("is published as failed when rotation is turned off", async () => {
     const harness = createHarness();
     harness.rotation.dispose();
@@ -454,5 +459,140 @@ describe("an agent whose turn fails at a usage limit", () => {
       `[System Error] ${LIMIT_ERROR}\n\ncode: rate_limit\n\nCould not continue on Claude B: claude-b is signed out`,
     ]);
     expect(harness.turnOutcomes).toEqual(["failed"]);
+  });
+});
+
+describe("an agent whose turn fails at a usage limit when no login has room", () => {
+  async function startWaiting() {
+    const harness = createHarness({ usageOfB: B_SPENT });
+    const agentId = randomUUID();
+    await harness.manager.createAgent({ provider: "claude", cwd: harness.cwd }, agentId, {});
+    const dispatch = await startAgentRun(
+      harness.manager,
+      agentId,
+      "Refactor the parser",
+      harness.logger,
+      {
+        runOptions: { clientMessageId: randomUUID() },
+      },
+    );
+    if (dispatch.disposition === "turn_started") await dispatch.started;
+    await harness.settled();
+    return { ...harness, agentId };
+  }
+
+  it("waits with one timeline line, is not in error, and tells no one the turn failed", async () => {
+    const { manager, timeline, agentId, ...harness } = await startWaiting();
+
+    expect(harness.rotation.rotator.phaseOf(agentId)).toMatchObject({
+      phase: "waiting",
+      on: "claude-b",
+      until: "2026-12-19T20:01:00.000Z",
+    });
+    expect(harness.pendingWakes().map((wake) => wake.at.toISOString())).toEqual([
+      "2026-12-19T20:01:00.000Z",
+    ]);
+    expect(manager.getAgent(agentId)?.lifecycle).toBe("idle");
+    expect(manager.getAgent(agentId)?.pendingTurnClaim).toBe("takeover");
+    expect(harness.statuses).not.toContain("error");
+    expect(harness.turnOutcomes).toEqual([]);
+    expect(harness.streamed.map((event) => event.type)).not.toContain("turn_failed");
+    const rows = await timeline.readRows({ agentId });
+    expect(rows.flatMap((row) => (row.item.type === "notification" ? [row.item] : []))).toEqual([
+      {
+        type: "notification",
+        level: "info",
+        message: "Waiting for usage reset at 20:00 on Claude B",
+        cause: { kind: "usage_wait", resetsAt: B_RESETS_AT, account: "Claude B" },
+      },
+    ]);
+    expect(JSON.parse(readFileSync(waitsFilePath(harness.home), "utf-8")).waits).toEqual([
+      {
+        agentId,
+        provider: "claude-b",
+        until: "2026-12-19T20:01:00.000Z",
+        model: "claude-opus-5-5",
+      },
+    ]);
+  });
+
+  it("continues on the login that freed, without input, when the wait is over", async () => {
+    const { manager, timeline, agentId, ...harness } = await startWaiting();
+
+    harness.fireWake();
+
+    await vi.waitFor(() => expect(harness.turnOutcomes).toEqual(["completed"]));
+    await manager.flush();
+    expect(manager.getAgent(agentId)?.lifecycle).toBe("idle");
+    expect(await manager.getLastAssistantMessage(agentId)).toBe("claude-b reply 1");
+    expect(manager.getAgent(agentId)?.provider).toBe("claude-b");
+    expect(harness.claudeB.sessions[0]!.prompts[0]).toContain("Continue where you left off.");
+    const rows = await timeline.readRows({ agentId });
+    expect(rows.filter((row) => row.item.type === "provider_switch")).toHaveLength(1);
+    expect(harness.statuses).not.toContain("error");
+    expect(harness.turnOutcomes).toEqual(["completed"]);
+    expect(harness.streamed.map((event) => event.type)).not.toContain("turn_failed");
+    expect(JSON.parse(readFileSync(waitsFilePath(harness.home), "utf-8")).waits).toEqual([]);
+  });
+
+  it("continues with a plain turn when its own login is the one that freed", async () => {
+    const harness = createHarness({
+      usageOfB: [{ kind: "weekly", usedPercent: 100, resetsAt: "2026-12-24T18:00:00.000Z" }],
+    });
+    const { manager, timeline, claude } = harness;
+    const agentId = randomUUID();
+    await manager.createAgent({ provider: "claude", cwd: harness.cwd }, agentId, {});
+    const dispatch = await startAgentRun(manager, agentId, "Refactor the parser", harness.logger, {
+      runOptions: { clientMessageId: randomUUID() },
+    });
+    if (dispatch.disposition === "turn_started") await dispatch.started;
+    await harness.settled();
+    expect(harness.rotation.rotator.phaseOf(agentId)).toMatchObject({
+      phase: "waiting",
+      on: "claude",
+      until: "2026-12-19T21:21:00.000Z",
+    });
+    claude.answer = { kind: "reply" };
+
+    harness.fireWake();
+
+    await vi.waitFor(() => expect(harness.turnOutcomes).toEqual(["completed"]));
+    await manager.flush();
+    expect(await manager.getLastAssistantMessage(agentId)).toBe("claude reply 2");
+    expect(manager.getAgent(agentId)?.provider).toBe("claude");
+    expect(claude.sessions[0]!.prompts[1]).toContain("The limit has reset.");
+    const rows = await timeline.readRows({ agentId });
+    expect(rows.filter((row) => row.item.type === "provider_switch")).toEqual([]);
+    expect(harness.turnOutcomes).toEqual(["completed"]);
+  });
+
+  it("ends the wait when the user sends a message, and sends nothing of its own", async () => {
+    const { manager, agentId, claude, ...harness } = await startWaiting();
+    claude.answer = { kind: "reply" };
+
+    const result = await harness.sendAndWait(agentId, "Never mind, summarize instead");
+
+    expect(result.lastMessage).toBe("claude reply 2");
+    expect(harness.rotation.rotator.phaseOf(agentId)).toEqual({ phase: "idle" });
+    expect(harness.pendingWakes()).toEqual([]);
+    expect(manager.getAgent(agentId)?.provider).toBe("claude");
+    expect(claude.sessions[0]!.prompts).toHaveLength(2);
+    expect(claude.sessions[0]!.prompts[1]).toContain("Never mind, summarize instead");
+    expect(harness.claudeB.sessions).toEqual([]);
+    await harness.settled();
+    expect(JSON.parse(readFileSync(waitsFilePath(harness.home), "utf-8")).waits).toEqual([]);
+  });
+
+  it("ends the wait when the user stops the agent, which then reads as idle", async () => {
+    const { manager, agentId, ...harness } = await startWaiting();
+
+    const cancellation = await manager.cancelAgentRun(agentId);
+
+    expect(cancellation.status).toBe("settled");
+    expect(harness.rotation.rotator.phaseOf(agentId)).toEqual({ phase: "idle" });
+    expect(harness.pendingWakes()).toEqual([]);
+    expect(manager.getAgent(agentId)?.pendingTurnClaim).toBeNull();
+    expect(manager.getAgent(agentId)?.lifecycle).toBe("idle");
+    expect(harness.claudeB.sessions).toEqual([]);
   });
 });

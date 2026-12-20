@@ -1,5 +1,6 @@
 import { en, type TranslationResources } from "./en";
 import { connections } from "./connections";
+import { rotation } from "./rotation";
 import { mcpServer } from "./mcp-server";
 import { pluginSettings } from "./plugin-settings";
 
@@ -570,6 +571,7 @@ export const ko: TranslationResources = {
       limitWeeklyModel: "모델 주간 한도",
       limitUsage: "사용량 한도",
       limitResets: "{{limit}}, {{time}}에 초기화",
+      waitingForReset: "{{account}}의 사용량 초기화({{time}})를 기다리는 중",
     },
     compaction: {
       loading: "압축하는 중...",
@@ -4288,4 +4290,5 @@ export const ko: TranslationResources = {
   },
   mcpServer: mcpServer.ko,
   connections: connections.ko,
+  rotation: rotation.ko,
 };

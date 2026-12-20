@@ -1,4 +1,5 @@
 import { connections } from "./connections";
+import { rotation } from "./rotation";
 import { mcpServer } from "./mcp-server";
 import { pluginGallery } from "./plugin-gallery";
 
@@ -568,6 +569,7 @@ export const en = {
       limitWeeklyModel: "weekly model limit",
       limitUsage: "usage limit",
       limitResets: "{{limit}}, resets {{time}}",
+      waitingForReset: "Waiting for usage reset at {{time}} on {{account}}",
     },
     compaction: {
       loading: "Compacting...",
@@ -4373,6 +4375,7 @@ export const en = {
   },
   mcpServer: mcpServer.en,
   connections: connections.en,
+  rotation: rotation.en,
 } as const;
 
 type WidenStringLeaves<T> = {
