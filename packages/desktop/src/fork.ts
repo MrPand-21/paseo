@@ -6,5 +6,5 @@
 /** Names the app and its user-data folder, so it runs beside an installed Paseo. */
 export const FORK_APP_NAME = "Plaion";
 
-/** The release feed is upstream's, and an update from it would replace the fork with Paseo. */
-export const FORK_APP_UPDATES_ENABLED = false;
+/** Updates come from the fork's releases. Upstream's would replace Plaion with Paseo. */
+export const FORK_RELEASE_REPOSITORY = { owner: "MrPand-21", repo: "paseo" } as const;

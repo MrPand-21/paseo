@@ -1,6 +1,5 @@
+import { FORK_RELEASE_REPOSITORY } from "../fork.js";
 import type { AppReleaseChannel } from "./app-update-types.js";
-
-const REPOSITORY = { owner: "getpaseo", repo: "paseo" } as const;
 
 /**
  * Configures an electron-updater instance for `releaseChannel`.
@@ -24,7 +23,7 @@ export function configureAppUpdateFeed(
   releaseChannel: AppReleaseChannel,
 ): void {
   const isNightly = releaseChannel === "nightly";
-  updater.setFeedURL({ provider: "github", ...REPOSITORY });
+  updater.setFeedURL({ provider: "github", ...FORK_RELEASE_REPOSITORY });
   updater.allowPrerelease = isNightly;
   // Setting the channel allows downgrades, so turn them off afterwards.
   updater.channel = isNightly ? "nightly" : "latest";

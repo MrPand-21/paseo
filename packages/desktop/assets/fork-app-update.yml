@@ -1,0 +1,4 @@
+provider: github
+owner: MrPand-21
+repo: paseo
+updaterCacheDirName: plaion-updater
