@@ -130,6 +130,8 @@ import {
 import { openDaemonDatabase, type DaemonDatabase } from "./database/index.js";
 import { AgentStorage } from "./agent/agent-storage.js";
 import { setWhatsAppBridge } from "./plaion/connections/registry.js";
+import { startKeepAwake } from "./plaion/keep-awake.js";
+import { remoteWakeHolds } from "./plaion/remote-wake-holds.js";
 import {
   createAgentEventReader,
   createAgentPort,
@@ -1311,6 +1313,11 @@ async function assemblePaseoDaemon({
   );
   whatsappBridge.start().catch((err: unknown) => {
     logger.warn({ err }, "WhatsApp bridge could not start");
+  });
+  const stopKeepAwake = startKeepAwake({
+    helperPath: process.env.PLAION_KEEP_AWAKE_HELPER,
+    holds: remoteWakeHolds,
+    logger,
   });
 
   const detachAgentStoragePersistence = attachAgentStoragePersistence(
@@ -2527,6 +2534,7 @@ async function assemblePaseoDaemon({
       unsubscribeWhatsApp();
       whatsappBridge.dispose();
       setWhatsAppBridge(null);
+      stopKeepAwake();
       providerRotation.stop();
       unsubscribeRunningAgentInvalidation();
       runningAgentCwdById.clear();
@@ -2566,6 +2574,7 @@ async function assemblePaseoDaemon({
       unsubscribeWhatsApp();
       whatsappBridge.dispose();
       setWhatsAppBridge(null);
+      stopKeepAwake();
       providerRotation.stop();
       unsubscribeRunningAgentInvalidation();
       runningAgentCwdById.clear();

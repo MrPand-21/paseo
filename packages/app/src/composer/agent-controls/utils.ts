@@ -51,6 +51,7 @@ export function getFeatureHighlightColor(featureId: string): FeatureHighlightCol
     case "ultracode":
       return "purple";
     case PLAN_MODE_FEATURE_ID:
+    case "remote_control":
       return "blue";
     default:
       return "default";

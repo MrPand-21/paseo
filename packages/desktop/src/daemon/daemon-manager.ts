@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { app, ipcMain, powerMonitor } from "electron";
 import log from "electron-log/main";
@@ -312,7 +312,7 @@ async function startDaemon(): Promise<DesktopDaemonStatus> {
       home,
       timeoutMs: 30_000,
       ...invocation,
-      env: { ...invocation.env, PASEO_CLI: getBundledCliShimPath() },
+      env: { ...invocation.env, PASEO_CLI: getBundledCliShimPath(), ...keepAwakeEnv() },
       mode: "managed",
       desktopManaged: true,
       onAcquired: (instance) => {
@@ -323,6 +323,13 @@ async function startDaemon(): Promise<DesktopDaemonStatus> {
     if (!(error instanceof DaemonInstanceError && error.code === "DAEMON_NOT_READY")) throw error;
   }
   return resolveDesktopDaemonStatus();
+}
+
+/** Plaion fork: only the packaged macOS app ships the helper that keeps the Mac awake. */
+function keepAwakeEnv(): NodeJS.ProcessEnv {
+  const helperPath = path.join(path.dirname(getBundledCliShimPath()), "plaion-keep-awake");
+  const isAvailable = process.platform === "darwin" && existsSync(helperPath);
+  return isAvailable ? { PLAION_KEEP_AWAKE_HELPER: helperPath } : {};
 }
 
 export async function stopDesktopDaemon(

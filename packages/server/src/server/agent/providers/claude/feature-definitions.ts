@@ -21,6 +21,15 @@ const CLAUDE_ULTRACODE_CONTROL: AgentOptionToggleControl = {
   icon: "Workflow",
 };
 
+const CLAUDE_REMOTE_CONTROL: AgentOptionToggleControl = {
+  type: "toggle",
+  key: "remote_control",
+  label: "Remote",
+  description: "Continue this chat in the Claude app and keep this Mac awake",
+  icon: "Smartphone",
+  defaultValue: true,
+};
+
 export function claudeModelSupportsFastMode(modelId: string | null | undefined): boolean {
   return claudeManifestModelSupportsFastMode(modelId);
 }
@@ -34,5 +43,6 @@ export function buildClaudeControls(
     ...(independentUltracode && claudeManifestModelSupportsUltracode(modelId)
       ? [{ ...CLAUDE_ULTRACODE_CONTROL }]
       : []),
+    { ...CLAUDE_REMOTE_CONTROL },
   ];
 }

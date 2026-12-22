@@ -81,6 +81,7 @@ import { observeReplayWorkflows } from "./subagents/workflow-replay-source.js";
 import { limitAgentTimelineItemContent } from "../../agent-timeline-content.js";
 import { readClaudeWorkflowResultFile } from "./subagents/workflow-output.js";
 import { buildClaudeControls, claudeModelSupportsFastMode } from "./feature-definitions.js";
+import { ClaudeRemoteControl, isRemotePrompt, readRemoteControl } from "./remote-control.js";
 import {
   buildBinaryDiagnosticRows,
   buildCommandResolutionDiagnosticRows,
@@ -2704,6 +2705,9 @@ class ClaudeContextUsageState {
   }
 }
 
+/** Logins already told that Remote Control is refused, so not every chat repeats it. */
+const remoteControlRefusals = new Set<string>();
+
 class ClaudeAgentSession implements AgentSession {
   readonly provider = "claude" as const;
   readonly capabilities = CLAUDE_CAPABILITIES;
@@ -2730,6 +2734,7 @@ class ClaudeAgentSession implements AgentSession {
   private processingSdkMessages = 0;
   private readonly harnessEnvironment: Record<string, string>;
   private readonly usageSessionKey = randomUUID();
+  private readonly remoteControl: ClaudeRemoteControl;
   private childProcess: ChildProcess | null = null;
   private input: AsyncMessageInput<SDKUserMessage> | null = null;
   /** The exact SDK query/input pair that owns the current foreground turn. */
@@ -2868,6 +2873,11 @@ class ClaudeAgentSession implements AgentSession {
     this.harnessEnvironment = this.buildSdkEnv();
     this.persistSession = options.persistSession;
     this.logger = options.logger.child({ agentId: this.agentId });
+    this.remoteControl = new ClaudeRemoteControl({
+      key: this.usageSessionKey,
+      logger: this.logger,
+      onLost: (reason) => this.emitRemoteControlLost(reason),
+    });
     this.queryFactory = options.queryFactory;
     this.resolveBinary = options.resolveBinary;
     this.independentUltracode = options.independentUltracode;
@@ -3063,6 +3073,7 @@ class ClaudeAgentSession implements AgentSession {
       }
       this.activeForegroundQuery = this.query;
       this.activeForegroundInput = this.input;
+      if (this.query) this.startRemoteControl(this.query);
       this.runtimeSafety.notePromptSent();
       this.input.push(sdkMessage);
       setTimeout(() => {
@@ -3400,7 +3411,7 @@ class ClaudeAgentSession implements AgentSession {
         provider: "claude",
         patch: options,
         current: this.config.providerOptions,
-        live: ["fast_mode", "ultracode"],
+        live: ["fast_mode", "ultracode", "remote_control"],
       });
     }
     const providerOptions =
@@ -3425,8 +3436,48 @@ class ClaudeAgentSession implements AgentSession {
       });
       this.cachedRuntimeInfo = null;
     }
+    await this.applyRemoteControl(providerOptions.remote_control !== false);
     // Held until the runtime accepts, so a rejected change is retried instead of skipped.
     this.config.providerOptions = providerOptions;
+  }
+
+  private get allowsRemoteControl(): boolean {
+    return this.config.internal !== true && this.persistSession !== false;
+  }
+
+  private async applyRemoteControl(enabled: boolean): Promise<void> {
+    const wasEnabled = this.config.providerOptions.remote_control !== false;
+    if (!this.query || !this.allowsRemoteControl || enabled === wasEnabled) return;
+    if (enabled) await this.remoteControl.enable(this.query, this.config.title ?? undefined);
+    else await this.remoteControl.disable(this.query);
+  }
+
+  /**
+   * Starts with the first prompt, since listing commands also launches Claude. It is on by
+   * default, so a login without Remote Control must not disturb the chat.
+   */
+  private startRemoteControl(query: Query): void {
+    if (!this.allowsRemoteControl || this.config.providerOptions.remote_control === false) return;
+    if (!readRemoteControl(query) || this.remoteControl.isAttachedTo(query)) return;
+    this.remoteControl.enable(query, this.config.title ?? undefined).catch((error: unknown) => {
+      this.logger.warn({ err: error }, "Claude Remote Control did not start");
+      const reason = error instanceof Error ? error.message : undefined;
+      const login = `${this.harnessEnvironment.CLAUDE_CONFIG_DIR ?? ""}:${reason}`;
+      if (this.query !== query || remoteControlRefusals.has(login)) return;
+      remoteControlRefusals.add(login);
+      this.emitRemoteControlLost(reason);
+    });
+  }
+
+  private emitRemoteControlLost(reason: string | undefined): void {
+    const message = `Remote is not connected, so this chat can't continue in the Claude app.${reason ? ` ${reason}` : ""}`;
+    this.dispatchEvents([
+      {
+        type: "timeline",
+        provider: "claude",
+        item: { type: "notification", level: "warning", message },
+      },
+    ]);
   }
 
   private assertUltracodeChangeSupported(value: boolean | undefined): void {
@@ -3619,6 +3670,10 @@ class ClaudeAgentSession implements AgentSession {
       this.notificationTurnId !== null ||
       this.runtimeSafety.hasPendingWakeup()
     );
+  }
+
+  isReachableRemotely(): boolean {
+    return this.remoteControl.isInUse();
   }
 
   async canStopRuntime(): Promise<boolean> {
@@ -4166,6 +4221,7 @@ class ClaudeAgentSession implements AgentSession {
   }
 
   private detachQuery(): void {
+    this.remoteControl.release(this.query);
     this.query = null;
     this.input = null;
     const server = this.activePaseoMcpServer;
@@ -4621,6 +4677,7 @@ class ClaudeAgentSession implements AgentSession {
     const {
       fast_mode: _fastMode,
       ultracode: _ultracode,
+      remote_control: _remoteControl,
       ...sdkProviderOptions
     } = this.config.providerOptions;
     const providerOptions = applyClaudeToolPolicy(sdkProviderOptions, this.config.toolPolicy);
@@ -4924,6 +4981,7 @@ class ClaudeAgentSession implements AgentSession {
     }
     this.logger.debug({ from: this.turnState, to: next, reason }, "Claude turn state transition");
     this.turnState = next;
+    this.remoteControl.setWorking(next !== "idle");
   }
 
   private syncTurnState(reason: string): void {
@@ -5456,13 +5514,15 @@ class ClaudeAgentSession implements AgentSession {
   }
 
   private async routeSdkMessageFromPump(message: SDKMessage): Promise<void> {
+    this.remoteControl.observe(message);
     // Paseo publishes the prompts it submits. The replay stream supplies the prompt
-    // of a turn submitted by a Claude Code plugin.
+    // of a turn submitted by a Claude Code plugin or typed in the Claude app.
     if (
       message.type === "user" &&
       "isReplay" in message &&
       message.isReplay &&
-      toObjectRecord(toObjectRecord(message)?.origin)?.kind !== "plugin"
+      toObjectRecord(toObjectRecord(message)?.origin)?.kind !== "plugin" &&
+      !isRemotePrompt(message, (uuid) => this.userMessageIds.includes(uuid))
     ) {
       return;
     }
@@ -6132,12 +6192,13 @@ class ClaudeAgentSession implements AgentSession {
       return;
     }
     if (typeof content === "string" && content.length > 0) {
-      if (!isClaudeTranscriptNoiseText(content)) {
+      const text = normalizeClaudeUserPromptText(content);
+      if (text && !isClaudeTranscriptNoiseText(content)) {
         events.push({
           type: "timeline",
           item: {
             type: "user_message",
-            text: content,
+            text,
             ...(messageId ? { messageId } : {}),
           },
           provider: "claude",

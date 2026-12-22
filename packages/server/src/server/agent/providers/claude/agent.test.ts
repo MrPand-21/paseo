@@ -1739,6 +1739,11 @@ describe("ClaudeAgentSession features", () => {
   });
 
   test("lists Claude controls by model capability", async () => {
+    const remoteControl = expect.objectContaining({
+      key: "remote_control",
+      type: "toggle",
+      defaultValue: true,
+    });
     const client = new ClaudeAgentClient({ logger, resolveVersion: async () => "2.1.284" });
 
     await expect(
@@ -1751,6 +1756,7 @@ describe("ClaudeAgentSession features", () => {
       controls: [
         expect.objectContaining({ key: "fast_mode", type: "toggle" }),
         expect.objectContaining({ key: "ultracode", type: "toggle" }),
+        remoteControl,
       ],
       options: {},
     });
@@ -1765,6 +1771,7 @@ describe("ClaudeAgentSession features", () => {
       controls: [
         expect.objectContaining({ key: "fast_mode", type: "toggle" }),
         expect.objectContaining({ key: "ultracode", type: "toggle" }),
+        remoteControl,
       ],
       options: {},
     });
@@ -1779,6 +1786,7 @@ describe("ClaudeAgentSession features", () => {
       controls: [
         expect.objectContaining({ key: "fast_mode", type: "toggle" }),
         expect.objectContaining({ key: "ultracode", type: "toggle" }),
+        remoteControl,
       ],
       options: {},
     });
@@ -1793,6 +1801,7 @@ describe("ClaudeAgentSession features", () => {
       controls: [
         expect.objectContaining({ key: "fast_mode", type: "toggle" }),
         expect.objectContaining({ key: "ultracode", type: "toggle" }),
+        remoteControl,
       ],
       options: {},
     });
@@ -1804,7 +1813,7 @@ describe("ClaudeAgentSession features", () => {
         model: "openrouter/anthropic/claude-opus-4-8",
       }),
     ).resolves.toEqual({
-      controls: [expect.objectContaining({ key: "ultracode", type: "toggle" })],
+      controls: [expect.objectContaining({ key: "ultracode", type: "toggle" }), remoteControl],
       options: {},
     });
 
@@ -1815,7 +1824,7 @@ describe("ClaudeAgentSession features", () => {
         model: "claude-sonnet-5",
       }),
     ).resolves.toEqual({
-      controls: [expect.objectContaining({ key: "ultracode", type: "toggle" })],
+      controls: [expect.objectContaining({ key: "ultracode", type: "toggle" }), remoteControl],
       options: {},
     });
 
@@ -1825,7 +1834,7 @@ describe("ClaudeAgentSession features", () => {
         cwd: process.cwd(),
         model: "claude-sonnet-4-6",
       }),
-    ).resolves.toEqual({ controls: [], options: {} });
+    ).resolves.toEqual({ controls: [remoteControl], options: {} });
   });
 
   test("opens with Fast off on a model that has none, so unrelated options still apply", async () => {

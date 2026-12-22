@@ -2,6 +2,7 @@
 dist/
 release/
 release-fork/
+bin/plaion-keep-awake
 
 # Dependencies
 node_modules/

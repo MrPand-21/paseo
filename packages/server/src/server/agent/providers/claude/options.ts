@@ -48,6 +48,8 @@ export const ClaudeProviderOptionsSchema = z
     /** Composer controls applied through Claude flag settings. */
     fast_mode: z.boolean().optional(),
     ultracode: z.boolean().optional(),
+    /** Lets the chat continue in the Claude app. On unless set to false. */
+    remote_control: z.boolean().optional(),
     allowedTools: z.array(z.string()).optional(),
     disallowedTools: z.array(z.string()).optional(),
     additionalDirectories: z.array(z.string()).optional(),

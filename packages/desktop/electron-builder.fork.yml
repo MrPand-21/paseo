@@ -20,3 +20,5 @@ mac:
 extraFiles:
   - from: assets/fork-app-update.yml
     to: Resources/app-update.yml
+  - from: bin/plaion-keep-awake
+    to: Resources/bin/plaion-keep-awake

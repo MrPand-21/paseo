@@ -1,6 +1,6 @@
 {
   "name": "@getpaseo/desktop",
-  "version": "0.22.101",
+  "version": "0.22.102",
   "private": true,
   "description": "Paseo desktop app (Electron wrapper)",
   "homepage": "https://paseo.sh",
@@ -17,7 +17,8 @@
   "scripts": {
     "build": "npm --prefix ../.. run build:server:clean && npm run build:package --",
     "build:package": "npm run build:main && electron-builder --config electron-builder.yml",
-    "build:package:fork": "npm run build:main && electron-builder --config electron-builder.fork.yml --mac dir",
+    "build:keep-awake": "clang -arch arm64 -mmacosx-version-min=13.0 -Os -Wall -Wextra -framework IOKit -framework CoreFoundation native/keep-awake.c -o bin/plaion-keep-awake",
+    "build:package:fork": "npm run build:main && npm run build:keep-awake && electron-builder --config electron-builder.fork.yml --mac dir",
     "smoke:fork": "node ./scripts/fork-smoke.cjs",
     "build:main": "tsc -p tsconfig.json",
     "capture-harness": "npm run build:main && ./capture-harness/run.sh",

@@ -4089,6 +4089,7 @@ export class AgentManager {
       const isEligible = () =>
         this.agents.get(agent.id) === agent &&
         agent.updatedAt === updatedAt &&
+        !agent.session.isReachableRemotely?.() &&
         this.runtimeHasNoPendingWork(agent);
       candidates.push({
         identity,

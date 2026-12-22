@@ -23,6 +23,7 @@ describe("paseo env contract", () => {
     [PASEO_NODE_ENV]: "production",
     PASEO_SUPERVISED: "1",
     ESBUILD_BINARY_PATH: "/Applications/Paseo.app/Contents/Resources/app.asar.unpacked/esbuild",
+    PLAION_KEEP_AWAKE_HELPER: "/Applications/Plaion.app/Contents/Resources/bin/plaion-keep-awake",
   };
   const runtimeControlEnvKeys = [
     "ELECTRON_RUN_AS_NODE",
@@ -31,6 +32,7 @@ describe("paseo env contract", () => {
     "PASEO_SUPERVISED",
     "ELECTRON_NO_ATTACH_CONSOLE",
     "ESBUILD_BINARY_PATH",
+    "PLAION_KEEP_AWAKE_HELPER",
   ] as const;
 
   test("builds internal daemon child env by preserving pass-through and control vars", () => {
