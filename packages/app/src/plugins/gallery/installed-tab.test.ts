@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { PluginListItem } from "@getpaseo/protocol/messages";
 import type { PluginListing } from "@getpaseo/protocol/plugin-registry";
-import { installedPluginDescription, matchesInstalledQuery } from "./installed-tab";
+import {
+  builtinsWithSettings,
+  installedPluginDescription,
+  matchesInstalledQuery,
+} from "./installed-tab";
 
 const plugin: PluginListItem = {
   id: "acme/example",
@@ -89,5 +93,20 @@ describe("matchesInstalledQuery", () => {
     expect(matchesInstalledQuery(plugin, listing, "ko", "unrelated")).toBe(false);
     expect(matchesInstalledQuery(plugin, undefined, "ko", "작업 도구")).toBe(false);
     expect(matchesInstalledQuery(plugin, listing, "en-US", "작업 도구")).toBe(false);
+  });
+});
+
+describe("builtinsWithSettings", () => {
+  it("keeps this host's unlisted plugins that have a settings screen", () => {
+    const screen = { id: "s", title: "S", icon: "Globe" as const, Component: () => null };
+    const evaluated = [
+      { id: "built-in", serverId: "here", settingsScreens: [screen] },
+      { id: "no-screen", serverId: "here", settingsScreens: [] },
+      { id: "elsewhere", serverId: "there", settingsScreens: [screen] },
+      { id: plugin.id, serverId: "here", settingsScreens: [screen] },
+    ];
+    expect(builtinsWithSettings("here", evaluated, [plugin]).map(({ id }) => id)).toEqual([
+      "built-in",
+    ]);
   });
 });

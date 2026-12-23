@@ -1,12 +1,13 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { readKey, saveKey } from "./server/key.js";
+import { readKeys, saveKey } from "./server/key.js";
 import { desktop } from "./server/mac.js";
 import { program, programsDir, runProgram } from "./server/programs.js";
 import { createTools } from "./server/tools.js";
 import {
   computerControlSettings,
   openAccessibilityRpc,
+  type Provider,
   saveKeyRpc,
   statusRpc,
 } from "./shared/settings.js";
@@ -27,7 +28,7 @@ export default function contribute(server: PluginServerContext) {
     if (request.background || !programsDir()) return;
     const saved = await settings.read();
     if (saved.status !== "ready" || !saved.values.enabled) return;
-    const hasKey = (await readKey()) !== null;
+    const hasKey = (await readKeys()).length > 0;
     // Paseo says "no MCP" for Pi until Pi has started, although Pi takes the servers.
     const takesServers = request.capabilities.mcpServers || request.provider === "pi";
     return {
@@ -47,14 +48,18 @@ export default function contribute(server: PluginServerContext) {
     const supported = programsDir() !== null;
     const status = supported ? (await desktop<DesktopStatus>("status")).data : undefined;
     const state = status?.permissions?.accessibility?.state;
+    const keys = await readKeys();
+    const sourceOf = (provider: Provider) =>
+      keys.find((key) => key.provider === provider)?.source ?? "missing";
     return {
       supported,
-      key: (await readKey())?.source ?? "missing",
+      keys: { openai: sourceOf("openai"), claude: sourceOf("claude") },
+      provider: keys[0]?.provider ?? null,
       accessibility: state === "granted" || state === "denied" ? state : "unknown",
     };
   });
-  server.handle(saveKeyRpc, async ({ apiKey }) => {
-    await saveKey(apiKey);
+  server.handle(saveKeyRpc, async ({ provider, apiKey }) => {
+    await saveKey(provider, apiKey);
     return {};
   });
   server.handle(openAccessibilityRpc, async () => {

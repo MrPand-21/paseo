@@ -1,3 +1,4 @@
+import type { RpcOutput } from "@getpaseo/plugin";
 import { type PluginSurfaceProps, useRpc, useSettings } from "@getpaseo/plugin/client";
 import {
   SettingsAction,
@@ -13,6 +14,8 @@ import { Text } from "react-native";
 import {
   computerControlSettings,
   openAccessibilityRpc,
+  type Provider,
+  PROVIDER_NAME,
   saveKeyRpc,
   statusRpc,
 } from "../shared/settings.js";
@@ -20,32 +23,35 @@ import {
 const STATUS_KEY = ["computer-control", "status"];
 const STATUS_REFRESH_MS = 3_000;
 
-const KEY_LABEL = {
-  environment: "OpenAI key: set by OPENAI_API_KEY",
-  file: "OpenAI key: saved",
-  missing: "OpenAI key: missing, so web and Mac tasks are off",
+const KEY_STATE = {
+  environment: "set by the environment",
+  file: "saved",
+  missing: "not set",
 };
+const KEY_PLACEHOLDER: Record<Provider, string> = { openai: "sk-…", claude: "sk-ant-…" };
 const ACCESS_LABEL = {
   granted: "Accessibility: allowed",
   denied: "Accessibility: not allowed yet, so Mac apps are off",
   unknown: "Accessibility: unknown",
 };
 
-export function ComputerControlSettings({ theme }: PluginSurfaceProps) {
-  const settings = useSettings(computerControlSettings);
-  const readStatus = useRpc(statusRpc);
+function inUse(provider: Provider | null): string {
+  if (!provider) return "Web and Mac tasks are off until you add one of the two keys.";
+  const name = PROVIDER_NAME[provider];
+  return `Web and Mac tasks use ${name} now: it gets the visible text of the page or app, and the use is billed to that key. With both keys set, OpenAI is used because it is faster.`;
+}
+
+function KeyRows({
+  provider,
+  state,
+}: {
+  provider: Provider;
+  state: RpcOutput<typeof statusRpc>["keys"][Provider];
+}) {
   const saveKey = useRpc(saveKeyRpc);
-  const openAccessibility = useRpc(openAccessibilityRpc);
   const queries = useQueryClient();
   const field = useRef<SettingsInputHandle>(null);
   const [apiKey, setApiKey] = useState("");
-
-  const status = useQuery({
-    queryKey: STATUS_KEY,
-    queryFn: () => readStatus({}),
-    // Notices the permission while System Settings is open next to it.
-    refetchInterval: STATUS_REFRESH_MS,
-  });
   const saving = useMutation({
     mutationFn: saveKey,
     async onSuccess() {
@@ -53,6 +59,40 @@ export function ComputerControlSettings({ theme }: PluginSurfaceProps) {
       setApiKey("");
       await queries.invalidateQueries({ queryKey: STATUS_KEY });
     },
+  });
+  const save = useCallback(() => saving.mutate({ provider, apiKey }), [saving, provider, apiKey]);
+  const name = PROVIDER_NAME[provider];
+  return (
+    <>
+      <SettingsInput
+        ref={field}
+        label={`${name} API key: ${KEY_STATE[state]}`}
+        placeholder={KEY_PLACEHOLDER[provider]}
+        secureTextEntry
+        onChangeText={setApiKey}
+        disabled={saving.isPending}
+        error={saving.error?.message}
+      />
+      <SettingsAction
+        label={state === "missing" ? "Paste a key, then save it" : "Paste a new key to replace it"}
+        actionLabel="Save key"
+        disabled={saving.isPending || apiKey.trim() === ""}
+        onPress={save}
+      />
+    </>
+  );
+}
+
+export function ComputerControlSettings({ theme }: PluginSurfaceProps) {
+  const settings = useSettings(computerControlSettings);
+  const readStatus = useRpc(statusRpc);
+  const openAccessibility = useRpc(openAccessibilityRpc);
+
+  const status = useQuery({
+    queryKey: STATUS_KEY,
+    queryFn: () => readStatus({}),
+    // Notices the permission while System Settings is open next to it.
+    refetchInterval: STATUS_REFRESH_MS,
   });
   const opening = useMutation({ mutationFn: openAccessibility });
 
@@ -66,7 +106,6 @@ export function ComputerControlSettings({ theme }: PluginSurfaceProps) {
     },
     [settings],
   );
-  const save = useCallback(() => saving.mutate({ apiKey }), [saving, apiKey]);
   const open = useCallback(() => opening.mutate({}), [opening]);
 
   if (settings.status === "loading" || status.isPending) return <Text style={text}>Loading…</Text>;
@@ -78,7 +117,7 @@ export function ComputerControlSettings({ theme }: PluginSurfaceProps) {
     return <Text style={text}>Computer control works only on a Mac that runs the Plaion app.</Text>;
   }
   return (
-    <SettingsSection title="Computer control">
+    <SettingsSection title="Access and keys">
       <SettingsCard>
         <SettingsSwitch
           label="Let agents use websites and Mac apps"
@@ -91,26 +130,15 @@ export function ComputerControlSettings({ theme }: PluginSurfaceProps) {
           actionLabel="Open System Settings"
           onPress={open}
         />
-        <SettingsInput
-          ref={field}
-          label={KEY_LABEL[status.data.key]}
-          placeholder="sk-…"
-          secureTextEntry
-          onChangeText={setApiKey}
-          disabled={saving.isPending}
-          error={saving.error?.message}
-        />
-        <SettingsAction
-          label="Save a new key"
-          actionLabel="Save key"
-          disabled={saving.isPending || apiKey.trim() === ""}
-          onPress={save}
-        />
       </SettingsCard>
+      <SettingsCard>
+        <KeyRows provider="openai" state={status.data.keys.openai} />
+        <KeyRows provider="claude" state={status.data.keys.claude} />
+      </SettingsCard>
+      <Text style={text}>{inUse(status.data.provider)}</Text>
       <Text style={text}>
-        Changes apply when a chat next starts or reopens. Web and Mac tasks send the visible text of
-        the page or app to OpenAI and are billed to this key. They are built to ask before they
-        send, buy, delete or change settings. The single-step desktop tools do not ask.
+        Changes apply when a chat next starts or reopens. Web and Mac tasks are built to ask before
+        they send, buy, delete or change settings. The single-step desktop tools do not ask.
       </Text>
     </SettingsSection>
   );

@@ -14,6 +14,7 @@ export const pluginGallery = {
     sections: {
       updates: "Updates",
       installed: "Installed",
+      builtIn: "Built in",
       featured: "Featured",
       all: "All plugins",
       overview: "Overview",
@@ -163,6 +164,7 @@ export const pluginGallery = {
     sections: {
       updates: "التحديثات",
       installed: "المثبّتة",
+      builtIn: "مدمجة",
       featured: "مميّزة",
       all: "كل الإضافات",
       overview: "نظرة عامة",
@@ -304,6 +306,7 @@ export const pluginGallery = {
     sections: {
       updates: "Actualizaciones",
       installed: "Instalados",
+      builtIn: "Integrados",
       featured: "Destacados",
       all: "Todos los plugins",
       overview: "Descripción general",
@@ -451,6 +454,7 @@ export const pluginGallery = {
     sections: {
       updates: "Mises à jour",
       installed: "Installés",
+      builtIn: "Intégrés",
       featured: "À la une",
       all: "Tous les plugins",
       overview: "Présentation",
@@ -601,6 +605,7 @@ export const pluginGallery = {
     sections: {
       updates: "アップデート",
       installed: "インストール済み",
+      builtIn: "内蔵",
       featured: "おすすめ",
       all: "すべてのプラグイン",
       overview: "概要",
@@ -747,6 +752,7 @@ export const pluginGallery = {
     sections: {
       updates: "업데이트",
       installed: "설치됨",
+      builtIn: "기본 제공",
       featured: "추천",
       all: "모든 플러그인",
       overview: "개요",
@@ -887,6 +893,7 @@ export const pluginGallery = {
     sections: {
       updates: "Atualizações",
       installed: "Instalados",
+      builtIn: "Integrados",
       featured: "Destaques",
       all: "Todos os plugins",
       overview: "Visão geral",
@@ -1038,6 +1045,7 @@ export const pluginGallery = {
     sections: {
       updates: "Обновления",
       installed: "Установленные",
+      builtIn: "Встроенные",
       featured: "Рекомендуемые",
       all: "Все плагины",
       overview: "Обзор",
@@ -1180,6 +1188,7 @@ export const pluginGallery = {
     sections: {
       updates: "更新",
       installed: "已安装",
+      builtIn: "内置",
       featured: "精选",
       all: "全部插件",
       overview: "概览",

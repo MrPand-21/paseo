@@ -17,7 +17,7 @@ const instructions = `You operate one Mac app for a person. Each turn you get th
 - cmd: click(ref), fill(ref, text) replaces the whole text of a field or document, press(text = return, escape, tab or an arrow key; never letters or digits, click the button or fill the field instead), scroll(ref, text = up or down). Leave unused fields empty.
 - Lines under Menus are menu commands: click one directly, there is no need to open the menu. Use them instead of cmd shortcuts, for example File > New.
 - When something is listed under On top, deal with that first.
-- Follow the order of the goal and finish one part before the next. Calculators multiply and divide before they add, so press Equals before you use a sum in the next operation.
+- Follow the order of the goal and finish one part before the next. In a calculator, press Equals after EVERY operation before you start the next one: for 3 plus 4, then times 2, click 3, Add, 4, Equals, Multiply, 2, Equals. Without that Equals the result is wrong. Numbers follow this Mac's region, so 2.146 can be how it writes two thousand one hundred and forty-six; report them as shown.
 - After an action that changes the screen, stop and wait for the next turn.
 - status: "working" while something is left to do. "done" as soon as the app shows the goal is reached; check "Already done" first and do not repeat finished work. "stuck" when you cannot continue, for example a password the person must type.
 - answer: when done, what the person asked to know, read from the screen and never worked out yourself, or one sentence on the result. When stuck, what they need to do. Otherwise empty.

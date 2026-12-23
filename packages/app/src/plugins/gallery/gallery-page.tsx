@@ -13,7 +13,7 @@ import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { useInstalledPlugins } from "@/plugins/registry";
 import { BrowseTab } from "./browse-tab";
 import { InstallPluginSheet, type InstallTarget } from "./install-sheet";
-import { InstalledTab } from "./installed-tab";
+import { builtinsWithSettings, InstalledTab } from "./installed-tab";
 import { installedByListing } from "./listing";
 import { PluginsOffAlert } from "./plugins-off-alert";
 import { useLivePluginList, usePluginDirectory } from "./queries";
@@ -33,16 +33,20 @@ export function PluginGalleryPage({ serverId }: { serverId: string }) {
   useEffect(() => {
     preloadMarkdownParser();
   }, []);
-  useInstalledPlugins();
+  const evaluated = useInstalledPlugins();
   const plugins = useLivePluginList(serverId);
   const directory = usePluginDirectory(serverId);
   const [chosenTab, setChosenTab] = useState<GalleryTab | null>(null);
   const [query, setQuery] = useState("");
   const [installTarget, setInstallTarget] = useState<InstallTarget | null>(null);
   const installed = useMemo(() => plugins.data ?? [], [plugins.data]);
+  const builtins = useMemo(
+    () => builtinsWithSettings(serverId, evaluated, installed),
+    [evaluated, installed, serverId],
+  );
   // The opening tab is chosen once, so installing the first plugin does not move the user off Browse.
   if (chosenTab === null && plugins.data)
-    setChosenTab(plugins.data.length === 0 ? "browse" : "installed");
+    setChosenTab(plugins.data.length + builtins.length === 0 ? "browse" : "installed");
   const tab: GalleryTab = chosenTab ?? "installed";
   const byListing = useMemo(() => installedByListing(installed), [installed]);
   const listings = useMemo(
@@ -106,6 +110,7 @@ export function PluginGalleryPage({ serverId }: { serverId: string }) {
         <InstalledTab
           serverId={serverId}
           plugins={installed}
+          builtins={builtins}
           listings={listings}
           query={query}
           onBrowse={browse}

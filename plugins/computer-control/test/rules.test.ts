@@ -2,7 +2,7 @@ import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { readKey, saveKey } from "../server/key.js";
+import { readKeys, saveKey } from "../server/key.js";
 import { Listing } from "../server/mac-screen.js";
 import { isSensitiveInApp } from "../server/mac.js";
 import type { Decision } from "../server/model.js";
@@ -82,16 +82,21 @@ test("a held action runs only after the task is advanced again", async () => {
 test("saving a key keeps the rest of plaion.json and stays private to the user", async () => {
   const env = { PASEO_HOME: await mkdtemp(path.join(tmpdir(), "plaion-key-")) };
   const file = path.join(env.PASEO_HOME, "plaion.json");
-  expect(await readKey(env)).toBeNull();
+  expect(await readKeys(env)).toEqual([]);
   await writeFile(file, JSON.stringify({ openai: { apiKey: "old", model: "m" }, other: 1 }));
-  await saveKey("new", env);
+  await saveKey("claude", "second", env);
+  await saveKey("openai", "new", env);
   expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
     openai: { apiKey: "new", model: "m" },
+    anthropic: { apiKey: "second" },
     other: 1,
   });
   expect((await stat(file)).mode & 0o777).toBe(0o600);
-  expect(await readKey(env)).toEqual({ apiKey: "new", source: "file" });
+  expect(await readKeys(env)).toEqual([
+    { provider: "openai", apiKey: "new", source: "file" },
+    { provider: "claude", apiKey: "second", source: "file" },
+  ]);
   await writeFile(file, "{ broken");
-  await expect(saveKey("newer", env)).rejects.toThrow();
+  await expect(saveKey("openai", "newer", env)).rejects.toThrow();
   expect(await readFile(file, "utf8")).toBe("{ broken");
 });

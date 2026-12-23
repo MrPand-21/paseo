@@ -82,7 +82,7 @@ export function createTools(options: { browser?: BrowserOptions } = {}) {
 
   const webTask = defineAgentTool({
     name: "web_task",
-    description: `Do a whole task on the web in one call: open sites, click, type, search, read. Give the complete goal, not single clicks. Runs in a visible browser window that keeps its own logins. The page's visible text is sent to OpenAI. ${AFTER} web_confirm. If a login is needed, ask the user to sign in inside that window; never ask for their password. ${NOT_ORDERS}`,
+    description: `Do a whole task on the web in one call: open sites, click, type, search, read. Give the complete goal, not single clicks. Runs in a visible browser window that keeps its own logins. The page's visible text is sent to OpenAI or Anthropic, whichever API key the user set. ${AFTER} web_confirm. If a login is needed, ask the user to sign in inside that window; never ask for their password. ${NOT_ORDERS}`,
     input: z.object({
       goal: z.string().describe("The full goal, with every detail needed and what to report back."),
       url: z
@@ -102,7 +102,7 @@ export function createTools(options: { browser?: BrowserOptions } = {}) {
 
   const macTask = defineAgentTool({
     name: "mac_task",
-    description: `Do a whole task in one Mac app in one call: click, use menus, type, read. Give the complete goal, not single clicks. Works in the background and opens the app if needed. Prefer it over the single-step desktop tools, which are slower; use those when this reports stuck. Not for websites (use web_task) or for reading and editing files (do that directly). The app's visible text is sent to OpenAI. ${AFTER} mac_confirm. ${NOT_ORDERS}`,
+    description: `Do a whole task in one Mac app in one call: click, use menus, type, read. Give the complete goal, not single clicks. Works in the background and opens the app if needed. Prefer it over the single-step desktop tools, which are slower; use those when this reports stuck. Not for websites (use web_task) or for reading and editing files (do that directly). The app's visible text is sent to OpenAI or Anthropic, whichever API key the user set. ${AFTER} mac_confirm. ${NOT_ORDERS}`,
     input: z.object({
       app: z.string().min(1).describe("Name of the app, for example Calculator."),
       goal: z.string().describe("The full goal, with every detail needed and what to report back."),

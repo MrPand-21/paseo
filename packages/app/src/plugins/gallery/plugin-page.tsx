@@ -47,6 +47,7 @@ import { usePluginActions, type PluginAction } from "./actions";
 import { pluginErrorText } from "./error-text";
 import { ListingInstallControl } from "./install-control";
 import { InstallPluginSheet, type InstallTarget } from "./install-sheet";
+import { builtinName } from "./installed-tab";
 import {
   categoryLabel,
   formatInstallCount,
@@ -261,6 +262,13 @@ interface PluginPageModel {
   overview?: string;
 }
 
+/** A built-in plugin has no list entry to take its name from. */
+function useUnlistedName(serverId: string, subject: PluginPageSubject): string {
+  const id = subjectId(subject);
+  const evaluated = useInstalledPlugin(serverId, id);
+  return evaluated ? builtinName(evaluated) : id;
+}
+
 function usePluginPageModel({
   serverId,
   subject,
@@ -282,8 +290,9 @@ function usePluginPageModel({
   const pluginOperation = usePluginOperation(serverId, pluginId);
   const updates = usePluginUpdates(serverId);
   const text = listing ? listingText(listing, i18n.language) : undefined;
+  const unlistedName = useUnlistedName(serverId, subject);
   return {
-    name: plugin ? pluginDisplayName(plugin) : (text?.name ?? subjectId(subject)),
+    name: plugin ? pluginDisplayName(plugin) : (text?.name ?? unlistedName),
     description: text?.description ?? plugin?.description,
     authorName: listing ? listingAuthor(listing) : undefined,
     authorAvatar: listing ? listingAuthorAvatar(listing) : undefined,
@@ -562,6 +571,7 @@ function UnlistedPluginView({
   onRemoved(): void;
 }) {
   const { t } = useTranslation();
+  const { name } = model;
   return (
     <View>
       {compact ? null : (
@@ -570,11 +580,11 @@ function UnlistedPluginView({
         </View>
       )}
       <View style={styles.localHeader}>
-        <PluginTile name={model.name} size="lg" />
+        <PluginTile name={name} size="lg" />
         <View style={styles.identity}>
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={1} testID="plugin-page-name">
-              {model.name}
+              {name}
             </Text>
             {plugin?.required ? (
               <StatusBadge
@@ -611,10 +621,18 @@ function UnlistedPluginView({
         </View>
       ) : null}
       {settings ? <PluginSettingsContent serverId={serverId} {...settings} /> : null}
-      <SettingsSection title={t("settings.plugins.gallery.sections.details")}>
-        <DetailsCard plugin={plugin} />
-      </SettingsSection>
+      <UnlistedDetails plugin={plugin} />
     </View>
+  );
+}
+
+function UnlistedDetails({ plugin }: { plugin?: PluginListItem }) {
+  const { t } = useTranslation();
+  if (!plugin) return null;
+  return (
+    <SettingsSection title={t("settings.plugins.gallery.sections.details")}>
+      <DetailsCard plugin={plugin} />
+    </SettingsSection>
   );
 }
 

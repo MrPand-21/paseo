@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/contexts/toast-api-context";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { usePluginEvaluationError } from "@/plugins/registry";
+import type { InstalledPlugin } from "@/plugins/types";
 import { usePluginExecutionDecision } from "@/plugins/execution-approval";
 import { pluginDisplayName } from "@/plugins/plugin-list";
 import { usePluginActions } from "./actions";
@@ -236,15 +237,51 @@ function InstalledRow({
   );
 }
 
+/** The host's built-in plugins are not in its plugin list; one with settings still needs a way in. */
+export function builtinsWithSettings<
+  Plugin extends Pick<InstalledPlugin, "id" | "serverId" | "settingsScreens">,
+>(serverId: string, evaluated: readonly Plugin[], listed: readonly PluginListItem[]): Plugin[] {
+  const listedIds = new Set(listed.map((plugin) => plugin.id));
+  return evaluated.filter(
+    (plugin) =>
+      plugin.serverId === serverId &&
+      plugin.settingsScreens.length > 0 &&
+      !listedIds.has(plugin.id),
+  );
+}
+
+export function builtinName(plugin: InstalledPlugin): string {
+  const [screen] = plugin.settingsScreens;
+  return screen ? plugin.i18n.resolve(screen.title, plugin.locale) : plugin.id;
+}
+
+function BuiltinRow({ plugin }: { plugin: InstalledPlugin }) {
+  const name = builtinName(plugin);
+  const open = useCallback(
+    () => router.push(buildPluginPageRoute(plugin.serverId, plugin.id)),
+    [plugin.id, plugin.serverId],
+  );
+  return (
+    <PluginRow
+      name={name}
+      onPress={open}
+      accessibilityLabel={name}
+      testID={`plugin-builtin-${plugin.id}`}
+    />
+  );
+}
+
 export function InstalledTab({
   serverId,
   plugins,
+  builtins,
   listings,
   query,
   onBrowse,
 }: {
   serverId: string;
   plugins: readonly PluginListItem[];
+  builtins: readonly InstalledPlugin[];
   /** Directory listings by ID, for icons and authors. Empty until the directory loads. */
   listings: ReadonlyMap<string, PluginListing>;
   query: string;
@@ -262,6 +299,9 @@ export function InstalledTab({
   };
   const shown = plugins.filter((plugin) =>
     matchesInstalledQuery(plugin, listingOf(plugin), i18n.language, normalizedQuery),
+  );
+  const shownBuiltins = builtins.filter((plugin) =>
+    builtinName(plugin).toLowerCase().includes(normalizedQuery),
   );
   const byId = new Map(plugins.map((plugin) => [plugin.id, plugin]));
   const pendingUpdates = (updates.data ?? []).filter((preview) => byId.has(preview.id));
@@ -304,6 +344,15 @@ export function InstalledTab({
                 />
               );
             })}
+          </SettingsCard>
+        </SettingsSection>
+      ) : null}
+      {shownBuiltins.length > 0 ? (
+        <SettingsSection title={t("settings.plugins.gallery.sections.builtIn")}>
+          <SettingsCard>
+            {shownBuiltins.map((plugin) => (
+              <BuiltinRow key={plugin.id} plugin={plugin} />
+            ))}
           </SettingsCard>
         </SettingsSection>
       ) : null}
