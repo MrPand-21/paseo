@@ -1,0 +1,6 @@
+{
+  "id": "computer-control",
+  "name": "Computer control",
+  "description": "Whole tasks on the web and in Mac apps, done in one call by a small fast model.",
+  "requirements": { "paseo": ">=0.22.0" }
+}

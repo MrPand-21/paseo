@@ -117,6 +117,14 @@ The `worktree-include` built-in copies gitignored files selected by
 [`.worktreeinclude`](../public-docs/worktrees.md#copy-local-files-with-worktreeinclude)
 before setup and agents, through `worktree.create.after`.
 
+`computer-control` (Plaion fork) gives agents `web_task` and `mac_task`, which do a whole task in one
+call, and the single-step `desktop` MCP server. It is on by default and has its own page under
+Settings. The clicking is done by agent-browser and agent-desktop, which only the packaged macOS app
+ships, in `Resources/bin/computer-control`; the desktop app passes the folder to the daemon as
+`PLAION_COMPUTER_CONTROL_DIR`. Without that folder the plugin adds nothing. A small OpenAI model picks
+the actions, with the key from `plaion.json`; without a key only `desktop` is added. `npm run
+test:live --workspace=@getpaseo/builtin-plugins` drives real sites and real Mac apps.
+
 The `cloudflared-tunnel` and `tailscale-funnel` built-ins register tunnel providers through
 `server.registerTunnelProvider()`. Both start without installed binaries or credentials and report
 availability through `status()`. `cloudflared-tunnel` runs quick tunnels only, with `--url` set to

@@ -22,3 +22,5 @@ extraFiles:
     to: Resources/app-update.yml
   - from: bin/plaion-keep-awake
     to: Resources/bin/plaion-keep-awake
+  - from: bin/computer-control
+    to: Resources/bin/computer-control

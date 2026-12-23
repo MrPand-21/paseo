@@ -312,7 +312,7 @@ async function startDaemon(): Promise<DesktopDaemonStatus> {
       home,
       timeoutMs: 30_000,
       ...invocation,
-      env: { ...invocation.env, PASEO_CLI: getBundledCliShimPath(), ...keepAwakeEnv() },
+      env: { ...invocation.env, PASEO_CLI: getBundledCliShimPath(), ...bundledHelpersEnv() },
       mode: "managed",
       desktopManaged: true,
       onAcquired: (instance) => {
@@ -325,11 +325,18 @@ async function startDaemon(): Promise<DesktopDaemonStatus> {
   return resolveDesktopDaemonStatus();
 }
 
-/** Plaion fork: only the packaged macOS app ships the helper that keeps the Mac awake. */
-function keepAwakeEnv(): NodeJS.ProcessEnv {
-  const helperPath = path.join(path.dirname(getBundledCliShimPath()), "plaion-keep-awake");
-  const isAvailable = process.platform === "darwin" && existsSync(helperPath);
-  return isAvailable ? { PLAION_KEEP_AWAKE_HELPER: helperPath } : {};
+/**
+ * Plaion fork: only the packaged macOS app ships these: the helper that keeps the Mac awake, and
+ * the programs that use websites and Mac apps for agents.
+ */
+function bundledHelpersEnv(): NodeJS.ProcessEnv {
+  if (process.platform !== "darwin") return {};
+  const bin = path.dirname(getBundledCliShimPath());
+  const helpers = {
+    PLAION_KEEP_AWAKE_HELPER: path.join(bin, "plaion-keep-awake"),
+    PLAION_COMPUTER_CONTROL_DIR: path.join(bin, "computer-control"),
+  };
+  return Object.fromEntries(Object.entries(helpers).filter(([, file]) => existsSync(file)));
 }
 
 export async function stopDesktopDaemon(

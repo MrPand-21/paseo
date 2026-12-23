@@ -3,6 +3,7 @@ dist/
 release/
 release-fork/
 bin/plaion-keep-awake
+bin/computer-control
 
 # Dependencies
 node_modules/

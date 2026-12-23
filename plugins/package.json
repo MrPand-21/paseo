@@ -1,11 +1,12 @@
 {
   "name": "@getpaseo/builtin-plugins",
-  "version": "0.22.102",
+  "version": "0.22.103",
   "private": true,
   "type": "module",
   "scripts": {
     "typecheck": "tsgo -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:live": "cross-env PLAION_LIVE=1 vitest run computer-control/test/live"
   },
   "dependencies": {
     "@getpaseo/plugin": "*",
